@@ -3,6 +3,7 @@
   (:require [jsonista.core :as jsonista])
   (:import
    (com.fasterxml.jackson.databind ObjectMapper
+                                   DeserializationFeature
                                    JsonNode
                                    SerializationFeature
                                    MapperFeature)
@@ -25,9 +26,11 @@
 
 (defn set-mapper-defaults!
   "Sets sane defaults on jsonista, without this jsonista will do mad stuff such as
-  serializing POJO fields as json attributes"
+  serializing POJO fields as json attributes or ignoring trailing content after
+  a json value"
   [^ObjectMapper object-mapper]
   (doto object-mapper
+    (.configure DeserializationFeature/FAIL_ON_TRAILING_TOKENS true)
     (.configure SerializationFeature/FAIL_ON_EMPTY_BEANS false)
     (.configure MapperFeature/AUTO_DETECT_GETTERS false)
     (.configure MapperFeature/AUTO_DETECT_IS_GETTERS false)

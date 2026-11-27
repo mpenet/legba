@@ -969,3 +969,12 @@
                                   :body (input-stream body)}))))
     (is (not (contains? @seen :multipart-params))
         "multipart bodies are only parsed for operations accepting them")))
+
+(deftest json-trailing-tokens-test
+  (let [{:keys [handler]} (bodies-handler)
+        {:keys [status body]} (read-body-as-edn
+                               (handler {:request-method :post
+                                         :uri "/json"
+                                         :headers {"content-type" "application/json"}
+                                         :body (input-stream "{\"a\":1} garbage")}))]
+    (is (= [400 "#/http-problem-types/request-invalid-body"] [status (get body "type")]))))
