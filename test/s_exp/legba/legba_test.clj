@@ -865,3 +865,38 @@
     (is (= [204 nil] (post {"file" (-> file (dissoc :tempfile) (assoc :bytes (byte-array 0))) "attachments" [file file]}))
         "multiple files and byte-array store files")
     (is (= [400 "#/http-problem-types/request-invalid-body"] (post {"name" "n"})))))
+
+(deftest multipart-parsing-test
+  (let [{:keys [seen handler]} (bodies-handler)
+        body (str "--x\r\n"
+                  "Content-Disposition: form-data; name=\"file\"; filename=\"a.bin\"\r\n"
+                  "Content-Type: application/octet-stream\r\n\r\n"
+                  "data\r\n"
+                  "--x\r\n"
+                  "Content-Disposition: form-data; name=\"name\"\r\n\r\n"
+                  "n\r\n"
+                  "--x--\r\n")
+        response (handler {:request-method :post
+                           :uri "/files"
+                           :headers {"content-type" "multipart/form-data; boundary=x"
+                                     "content-length" (str (count body))}
+                           :body (input-stream body)})]
+    (is (= 204 (:status response)))
+    (is (= "n" (get-in @seen [:multipart-params "name"])))
+    (is (= "a.bin" (get-in @seen [:multipart-params "file" :filename])))
+    (is (= {"name" "already parsed"}
+           (do (handler {:request-method :post
+                         :uri "/files"
+                         :headers {"content-type" "multipart/form-data; boundary=x"}
+                         :multipart-params {"name" "already parsed" "file" {:filename "b.bin"}}})
+               (select-keys (:multipart-params @seen) ["name"])))
+        "already parsed multipart params are kept")))
+
+(deftest malformed-multipart-test
+  (let [{:keys [handler]} (bodies-handler)
+        {:keys [status body]} (read-body-as-edn
+                               (handler {:request-method :post
+                                         :uri "/files"
+                                         :headers {"content-type" "multipart/form-data"}
+                                         :body (input-stream "garbage")}))]
+    (is (= [400 "#/http-problem-types/request-invalid-body"] [status (get body "type")]))))

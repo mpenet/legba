@@ -3,10 +3,12 @@
   operation"
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
+            [ring.middleware.multipart-params :as ring-multipart]
             [s-exp.legba.json :as json]
             [s-exp.legba.mime-type :as mime-type]
             [s-exp.legba.openapi-schema :as schema])
   (:import (com.fasterxml.jackson.core JsonProcessingException)
+           (org.apache.commons.fileupload2.core FileUploadException)
            (java.io ByteArrayInputStream InputStream PushbackInputStream)))
 
 (defn- match->params-schema-fn
@@ -248,6 +250,23 @@
                              :errors [{:pointer (-> req-body-schema meta :json-pointer)
                                        :detail "No matching content-type"}]
                              :schema req-body-schema}))))))))
+
+(defn parse-multipart-params
+  "Parses `request` multipart params when it is a multipart request with a body
+  whose params are not parsed already. Throws an invalid-body error if the body
+  cannot be parsed"
+  [request]
+  (if (and (some? (:body request))
+           (not (contains? request :multipart-params))
+           (some-> (get-in request [:headers "content-type"])
+                   json/multipart-content-type?))
+    (try
+      (ring-multipart/multipart-params-request request)
+      (catch FileUploadException e
+        (throw (ex-info "Invalid Request Body"
+                        {:type :s-exp.legba.request/invalid-body
+                         :errors [{:detail (ex-message e)}]}))))
+    request))
 
 (defn validate
   "Performs validation of RING request map"
