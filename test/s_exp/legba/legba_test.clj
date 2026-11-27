@@ -563,7 +563,8 @@
      :handler (l/routing-handler {[:post "/text"] record
                                   [:post "/json"] record
                                   [:post "/form"] record
-                                  [:get "/health"] (fn [request] ((:health-response opts) request))}
+                                  [:get "/health"] (fn [request] ((:health-response opts) request))
+                                  [:get "/ranged"] (fn [request] ((:ranged-response opts) request))}
                                  "classpath://schema/oas/3.1/bodies.json"
                                  (merge {:validate-response response/validate} opts))}))
 
@@ -638,3 +639,17 @@
                                   (assoc response :status 299))})]
       (is (= 299 (:status (h (req)))) "validate-response fn return value is the response")
       (is (= [[invalid-response schema-path "/paths/~1items/post" true]] @calls)))))
+
+(deftest response-status-range-test
+  (let [ranged (fn [status body]
+                 (let [{:keys [status body]}
+                       (read-body-as-edn
+                        ((:handler (bodies-handler
+                                    :ranged-response (fn [_] {:status status :body body})))
+                         {:request-method :get :uri "/ranged"}))]
+                   [status (get body "type" body)]))]
+    (is (= [201 {"a" 1}] (ranged 201 {:a 1})) "exact status wins over range")
+    (is (= [202 {"b" 1}] (ranged 202 {:b 1})) "range status")
+    (is (= [500 "#/http-problem-types/response-invalid-body"] (ranged 202 {:a 1}))
+        "range schema is applied")
+    (is (= [404 {"c" 1}] (ranged 404 {:c 1})) "default when no exact or range status")))

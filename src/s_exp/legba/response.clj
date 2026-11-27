@@ -12,14 +12,22 @@
   (or (some-> headers (update-keys str/lower-case) (get "content-type"))
       "application/json"))
 
+(defn- status-schema
+  "Returns the response object of `sub-schema` for `status`: exact status code
+  first, then status code range (ex: `2XX`), then `default`"
+  [sub-schema status]
+  (let [responses (get sub-schema "responses")]
+    (or (get responses (str status))
+        (get responses (str (quot status 100) "XX"))
+        (get responses "default"))))
+
 (defn validate-response-body
   "Performs eventual validation of response body"
   [{:as response
     :keys [status body headers]
     :or {status 200}}
    schema sub-schema opts]
-  (let [ct-schema (or (get-in sub-schema ["responses" (str status)])
-                      (get-in sub-schema ["responses" "default"]))
+  (let [ct-schema (status-schema sub-schema status)
         content-type (content-type headers)]
     (when-not ct-schema
       (throw (ex-info "Invalid response format for status"
@@ -57,8 +65,7 @@
   "Performs validation of response headers"
   [{:as response :keys [status] :or {status 200}}
    schema sub-schema opts]
-  (when-let [headers-schema (or (some-> sub-schema (get-in ["responses" (str status) "headers"]))
-                                (some-> sub-schema (get-in ["responses" "default" "headers"])))]
+  (when-let [headers-schema (get (status-schema sub-schema status) "headers")]
     (doseq [[header-name header-schema] headers-schema
             :let [header-val (get-in response [:headers header-name] ::missing)
                   required (get header-schema "required")

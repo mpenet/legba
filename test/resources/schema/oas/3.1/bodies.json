@@ -26,6 +26,15 @@
         "responses": {"204": {"description": "ok"}}
       }
     },
+    "/ranged": {
+      "get": {
+        "responses": {
+          "201": {"description": "exact", "content": {"application/json": {"schema": {"type": "object", "required": ["a"]}}}},
+          "2XX": {"description": "range", "content": {"application/json": {"schema": {"type": "object", "required": ["b"]}}}},
+          "default": {"description": "default", "content": {"application/json": {"schema": {"type": "object", "required": ["c"]}}}}
+        }
+      }
+    },
     "/health": {
       "get": {
         "responses": {"200": {"description": "ok", "content": {"text/plain": {"schema": {"type": "string", "maxLength": 3}}}}}
