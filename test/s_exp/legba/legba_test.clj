@@ -727,3 +727,19 @@
         "path-level query param")
     (is (= [400 "#/http-problem-types/request-invalid-path-parameters"] (call "nope" "q=1"))
         "path-level path param")))
+
+(deftest content-params-test
+  (let [h (l/routing-handler {[:get "/content-params"] (fn [_] {:status 200})}
+                             "classpath://schema/oas/3.1/params.json")
+        call (fn [qs]
+               (let [{:keys [status body]} (read-body-as-edn
+                                            (h {:request-method :get
+                                                :uri "/content-params"
+                                                :query-string qs}))]
+                 [status (get body "type")]))
+        invalid [400 "#/http-problem-types/request-invalid-query-parameters"]]
+    (is (= [200 nil] (call "filter=%7B%22a%22%3A1%7D")) "json content param")
+    (is (= invalid (call "filter=%7B%7D")))
+    (is (= invalid (call "filter=nope")) "malformed json content param")
+    (is (= [200 nil] (call "raw=ab")) "non json content param validated as a string")
+    (is (= invalid (call "raw=abc")))))

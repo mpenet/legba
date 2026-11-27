@@ -34,6 +34,25 @@
   "Matches `param-type` for \"header\""
   (match->params-schema-fn "header"))
 
+(defn- param-value-schema
+  "Returns `[schema media-type]` of `param`: its \"schema\", or the schema of its
+  single \"content\" media type"
+  [param]
+  (if-let [[media-type media-type-object] (first (get param "content"))]
+    [(get media-type-object "schema") media-type]
+    [(get param "schema") nil]))
+
+(defn- param-json-node
+  "Returns parameter value `v` as a JsonNode, parsing it when its `media-type`
+  is json. Returns `[node error-message]`"
+  [v media-type]
+  (if (and (string? v) (json/json-content-type? media-type))
+    (try
+      [(json/str->json-node v) nil]
+      (catch JsonProcessingException e
+        [nil (.getOriginalMessage e)]))
+    [(json/clj->json-node (or v "")) nil]))
+
 (defn- validate-params
   "Validates `params`, a map of parameter name -> parameter object, against
   values returned by `(param-val request param-name)`. `in` is the parameters
@@ -50,14 +69,18 @@
                                  :detail (format "required %s parameter missing" in)}]
                        :schema param-schema}))
       (not missing)
-      (when-let [errors (schema/validate schema
-                                         (get param-schema "schema")
-                                         (json/clj->json-node (or v ""))
-                                         opts)]
-        (throw (ex-info (format "Invalid %s Parameters" (str/capitalize in))
-                        {:type (keyword "s-exp.legba.request" (str "invalid-" in "-parameters"))
-                         :schema params
-                         :errors errors}))))))
+      (let [[value-schema media-type] (param-value-schema param-schema)
+            [node parse-error] (param-json-node v media-type)]
+        (when-let [errors (cond
+                            parse-error
+                            [{:pointer (-> value-schema meta :json-pointer)
+                              :detail parse-error}]
+                            value-schema
+                            (schema/validate schema value-schema node opts))]
+          (throw (ex-info (format "Invalid %s Parameters" (str/capitalize in))
+                          {:type (keyword "s-exp.legba.request" (str "invalid-" in "-parameters"))
+                           :schema params
+                           :errors errors})))))))
 
 (defn validate-query-params
   "Performs eventual validation of \"parameters\" of type \"query\""
