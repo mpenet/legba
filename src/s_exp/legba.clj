@@ -141,9 +141,8 @@
   and throws on invalid responses
 
   throw and assocs the error on the ring response as response-validation-error.  "
-  [routes schema-src & {:as opts
-                        :keys [path-params-key]}]
-  (let [{:as opts :keys [not-found-response]}
+  [routes schema-src & {:as opts}]
+  (let [{:as opts :keys [not-found-response path-params-key]}
         (merge default-options opts)
         handlers (handlers routes schema-src opts)
         router (router/router handlers opts)]

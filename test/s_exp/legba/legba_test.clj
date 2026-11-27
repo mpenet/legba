@@ -686,3 +686,11 @@
     (is (= [400 "#/http-problem-types/request-missing-cookie-parameter"] (call {})))
     (is (= [400 "#/http-problem-types/request-invalid-cookie-parameters"]
            (call {:headers {"cookie" "session=ab"}})))))
+
+(deftest routing-handler*-default-options-test
+  (let [h (l/routing-handler* {[:get "/item/{itemId}"] (fn [request]
+                                                         {:status 200
+                                                          :body (:path-params request)})}
+                              "classpath://test_path_params.json")]
+    (is (= {:status 200 :body {"itemId" item-id}}
+           (read-body-as-edn (h {:request-method :get :uri (str "/item/" item-id)}))))))
