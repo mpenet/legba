@@ -64,14 +64,14 @@
   (fn [e _opts] (some-> e ex/ex-type))
   :hierarchy ex/hierarchy)
 
-(defmethod ex->response
-  :s-exp.legba/invalid
-  [e {:as _opts
-      :keys [include-error-schema rfc9457-type-fn]
-      :or {rfc9457-type-fn ex->rfc9457-type}}]
+(defn- problem-response
+  "Returns a rfc9457 problem+json response with `status` for exception `e`"
+  [status e {:as _opts
+             :keys [include-error-schema rfc9457-type-fn]
+             :or {rfc9457-type-fn ex->rfc9457-type}}]
   (let [data (ex-data e)
         type' (rfc9457-type-fn e)]
-    {:status 400
+    {:status status
      :headers {"Content-Type" "application/problem+json"}
      :body (json/write-value-as-string
             (cond-> (dissoc data :response)
@@ -81,6 +81,17 @@
               (assoc :type type')
               :then
               (assoc :title (ex-message e))))}))
+
+(defmethod ex->response
+  :s-exp.legba/invalid
+  [e opts]
+  (problem-response 400 e opts))
+
+;; an invalid response is a server error, not a client one
+(defmethod ex->response
+  :s-exp.legba.response/invalid
+  [e opts]
+  (problem-response 500 e opts))
 
 (defn wrap-error-response-fn
   [handler req {:as opts}]

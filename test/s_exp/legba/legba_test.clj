@@ -166,7 +166,7 @@
              :headers {"content-type" "application/json"}
              :uri "/items"
              :body (input-stream "{\"name\": \"asdf\", \"value\":1.0}")}))]
-    (is (= status 400))
+    (is (= status 500))
 
     (is (= {"errors"
             [{"detail" "string found, number expected",
@@ -186,7 +186,7 @@
              :headers {"content-type" "application/json"}
              :uri "/items"
              :body (input-stream "{\"name\": \"asdf\", \"value\":1}")}))]
-    (is (= status 400))
+    (is (= status 500))
 
     (is (= {"title" "Invalid response format for status",
             "type" "#/http-problem-types/response-invalid-format-for-status"}
@@ -201,7 +201,7 @@
              :headers {"content-type" "application/json"}
              :uri "/items"
              :body (input-stream "{\"name\": \"asdf\", \"value\":1}")}))]
-    (is (= status 400))
+    (is (= status 500))
     (is (= {"errors"
             [{"detail" "null found, object expected",
               "path" "$.type",
@@ -220,7 +220,7 @@
              :headers {"content-type" "application/json"}
              :uri "/items"
              :body (input-stream "{\"name\": \"asdf\", \"value\":1}")}))]
-    (is (= 400 status))
+    (is (= 500 status))
     (is (= {"title" "Invalid response content-type",
             "type" "#/http-problem-types/response-invalid-content-type"}
            body)))
@@ -234,7 +234,7 @@
              :headers {"content-type" "application/json"}
              :uri "/items"
              :body (input-stream "{\"name\": \"asdf\", \"value\":1}")}))]
-    (is (= 400 status))
+    (is (= 500 status))
     (is (= {"schema"
             {"content"
              {"application/json"
@@ -428,14 +428,14 @@
     (let [h (make-handler {} {})]
       (is (= 200 (:status (h req)))))
 
-    ;; required header absent -> 400
+    ;; required header absent -> 500
     (let [h (make-handler {:headers-test-response
                            {:status 200
                             :headers {"content-type" "application/json"}
                             :body {:ok true}}}
                           {})
           {:keys [status body]} (read-body-as-edn (h req))]
-      (is (= 400 status))
+      (is (= 500 status))
       (is (= "#/http-problem-types/response-invalid-header" (get body "type"))))
 
     ;; optional header absent -> passes (no required flag)
@@ -448,7 +448,7 @@
           {:keys [status]} (h req)]
       (is (= 200 status)))
 
-    ;; required header present but invalid type -> 400
+    ;; required header present but invalid type -> 500
     (let [h (make-handler {:headers-test-response
                            {:status 200
                             :headers {"content-type" "application/json"
@@ -456,7 +456,7 @@
                             :body {:ok true}}}
                           {})
           {:keys [status]} (h req)]
-      (is (= 400 status)))))
+      (is (= 500 status)))))
 
 (deftest ref-resolution-test
   (let [response (atom {:status 200
@@ -609,8 +609,9 @@
                   {:request-method :get :uri "/health"}))]
     (is (= {:status 200 :body "OK"} (select-keys (health "OK") [:status :body]))
         "string body validated as a string")
-    (is (= "#/http-problem-types/response-invalid-body"
-           (get-in (read-body-as-edn (health "TOO LONG")) [:body "type"])))
+    (is (= {:status 500 :type "#/http-problem-types/response-invalid-body"}
+           (let [{:keys [status body]} (read-body-as-edn (health "TOO LONG"))]
+             {:status status :type (get body "type")})))
     (is (= "streamed" (slurp (:body (health (input-stream "streamed")))))
         "non string bodies are passed through untouched")))
 
