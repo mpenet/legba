@@ -282,6 +282,57 @@
           }
         }
       }
+    },
+    "/objects": {
+      "get": {
+        "parameters": [
+          {
+            "name": "color",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Color"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "style": "deepObject",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "integer"
+                },
+                "b": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "name": "pt",
+            "in": "query",
+            "explode": false,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -290,6 +341,17 @@
         "type": "array",
         "items": {
           "type": "integer"
+        }
+      },
+      "Color": {
+        "type": "object",
+        "properties": {
+          "R": {
+            "type": "integer"
+          },
+          "G": {
+            "type": "integer"
+          }
         }
       }
     }

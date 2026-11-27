@@ -57,17 +57,51 @@
         [nil (.getOriginalMessage e)]))
     [(json/clj->json-node (or v "")) nil]))
 
-(defn- array-schema?
-  "Returns true if `value-schema`, following a local top level $ref, is of type
-  array"
+(defn- resolve-value-schema
+  "Returns `value-schema`, following a local top level $ref"
   [openapi-schema value-schema]
-  (let [value-schema (try
-                       (schema/resolve-ref openapi-schema value-schema)
-                       (catch clojure.lang.ExceptionInfo _
-                         value-schema))
-        t (get value-schema "type")]
-    (or (= "array" t)
-        (and (sequential? t) (some #{"array"} t)))))
+  (try
+    (schema/resolve-ref openapi-schema value-schema)
+    (catch clojure.lang.ExceptionInfo _
+      value-schema)))
+
+(defn- of-type?
+  "Returns true if json `value-schema` type is or includes `t`"
+  [value-schema t]
+  (let [schema-type (get value-schema "type")]
+    (or (= t schema-type)
+        (and (sequential? schema-type) (some #{t} schema-type)))))
+
+(defn- object-query-param-value
+  "Returns the value of object query parameter `param` from `query-params` as a
+  map, as per the parameter style and explode properties, or nil if absent:
+  form exploded objects are made of the query params named after the object
+  schema `properties`, deepObject of `name[property]` query params and non
+  exploded ones of comma separated property/value pairs"
+  [query-params param-name param properties]
+  (let [style (get param "style" "form")
+        explode (get param "explode" (= "form" style))]
+    (cond
+      (= "deepObject" style)
+      (let [prefix (str param-name "[")]
+        (not-empty
+         (into {}
+               (keep (fn [[k v]]
+                       (when (and (str/starts-with? k prefix)
+                                  (str/ends-with? k "]"))
+                         [(subs k (count prefix) (dec (count k))) v])))
+               query-params)))
+
+      explode
+      (not-empty (select-keys query-params (keys properties)))
+
+      :else
+      (when-let [v (get query-params param-name)]
+        (let [pairs (str/split v #",")]
+          (if (even? (count pairs))
+            (into {} (map vec) (partition 2 pairs))
+            ;; returned as is so that it fails object validation
+            v))))))
 
 (defn- array-param-value
   "Returns value `v` of array parameter `param` located `in` as a vector,
@@ -86,11 +120,11 @@
 
 (defn- validate-params
   "Validates `params`, a map of parameter name -> parameter object, against
-  values returned by `(param-val request param-name)`. `in` is the parameters
+  values returned by `(param-val request param-name param)`. `in` is the parameters
   location (\"query\", \"cookie\", ...) used in error types and messages"
   [request schema params param-val in opts]
   (doseq [[param-name {:as param-schema :strs [required]}] params
-          :let [v (param-val request param-name)
+          :let [v (param-val request param-name param-schema)
                 missing (= :s-exp.legba.request/missing v)]]
     (cond
       (and required missing)
@@ -104,7 +138,8 @@
             v (cond-> v
                 (and value-schema
                      (nil? media-type)
-                     (array-schema? (:openapi-schema schema) value-schema))
+                     (-> (resolve-value-schema (:openapi-schema schema) value-schema)
+                         (of-type? "array")))
                 (array-param-value param-schema in))
             [node parse-error] (param-json-node v media-type)]
         (when-let [errors (cond
@@ -123,9 +158,18 @@
   [request schema sub-schema {:as opts :keys [query-string-params-key]}]
   (when-let [params (query-params-schema sub-schema)]
     (validate-params request schema params
-                     (fn [request param-name]
-                       (get-in request [query-string-params-key param-name]
-                               :s-exp.legba.request/missing))
+                     (fn [request param-name param]
+                       (let [query-params (get request query-string-params-key)
+                             value-schema (some->> (first (param-value-schema param))
+                                                   (resolve-value-schema (:openapi-schema schema)))]
+                         (if (and (of-type? value-schema "object")
+                                  (not (contains? param "content")))
+                           (or (object-query-param-value query-params
+                                                         param-name
+                                                         param
+                                                         (get value-schema "properties"))
+                               :s-exp.legba.request/missing)
+                           (get query-params param-name :s-exp.legba.request/missing))))
                      "query"
                      opts))
   request)
@@ -135,7 +179,7 @@
   [request schema sub-schema opts]
   (when-let [params (cookie-params-schema sub-schema)]
     (validate-params request schema params
-                     (fn [request param-name]
+                     (fn [request param-name _param]
                        (if-let [cookie (get-in request [:cookies param-name])]
                          (:value cookie)
                          :s-exp.legba.request/missing))
@@ -157,7 +201,7 @@
                              (into {})
                              not-empty)]
     (validate-params request schema params
-                     (fn [request param-name]
+                     (fn [request param-name _param]
                        (get-in request [:headers (str/lower-case param-name)]
                                :s-exp.legba.request/missing))
                      "header"
@@ -169,7 +213,7 @@
   [request schema sub-schema {:as opts :keys [path-params-key]}]
   (when-let [params (path-params-schema sub-schema)]
     (validate-params request schema params
-                     (fn [request param-name]
+                     (fn [request param-name _param]
                        (get-in request [path-params-key (keyword param-name)]
                                :s-exp.legba.request/missing))
                      "path"

@@ -978,3 +978,19 @@
                                          :headers {"content-type" "application/json"}
                                          :body (input-stream "{\"a\":1} garbage")}))]
     (is (= [400 "#/http-problem-types/request-invalid-body"] [status (get body "type")]))))
+
+(deftest object-params-test
+  (let [h (test-routing-handler {} "classpath://schema/oas/3.1/params.json")
+        call (fn [qs]
+               (let [{:keys [status body]} (read-body-as-edn
+                                            (h {:request-method :get :uri "/objects" :query-string qs}))]
+                 [status (get body "type")]))
+        invalid [400 "#/http-problem-types/request-invalid-query-parameters"]]
+    (is (= [200 nil] (call "R=1&G=2")) "form exploded object from its properties")
+    (is (= invalid (call "R=x")))
+    (is (= [400 "#/http-problem-types/request-missing-query-parameter"] (call "other=1")))
+    (is (= [200 nil] (call "R=1&filter%5Ba%5D=1&filter%5Bb%5D=s")) "deepObject")
+    (is (= invalid (call "R=1&filter%5Ba%5D=x")))
+    (is (= [200 nil] (call "R=1&pt=x,1,y,2")) "form object with explode false")
+    (is (= invalid (call "R=1&pt=x,a")))
+    (is (= invalid (call "R=1&pt=x")) "odd number of key/values")))
