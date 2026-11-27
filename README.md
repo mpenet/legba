@@ -188,7 +188,8 @@ There's also an extra argument with options:
 * You don't have to do any JSON marshaling, if the content-type is of
 *application/json* type we will read data as such, same goes for writing. Given
 the validation library needs the data to be parsed, we preserve this work and
-re-use the parsed content.
+re-use the parsed content. Only response bodies that are clojure collections are
+encoded to JSON, strings, streams and files are sent as is.
 
 * `ring.middleware.params/wrap-params` is applied to the incoming request as to
 allow path params matching for validation.

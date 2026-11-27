@@ -5,7 +5,8 @@
             [exoscale.ex :as ex]
             [s-exp.legba.json :as json]
             [s-exp.legba.mime-type :as mime-type]
-            [s-exp.legba.openapi-schema :as schema]))
+            [s-exp.legba.openapi-schema :as schema])
+  (:import (com.fasterxml.jackson.core JsonProcessingException)))
 
 (defn- content-type
   "Returns response content-type from `headers`, defaulting to
@@ -23,6 +24,25 @@
         (get responses (str (quot status 100) "XX"))
         (get responses "default"))))
 
+(defn- json-body-node
+  "Returns json `body` as a JsonNode for validation: collections and nil are
+  converted, strings are parsed, other bodies (streams, files) are not
+  validated and return nil"
+  [response body body-schema]
+  (cond
+    (string? body)
+    (try
+      (json/str->json-node body)
+      (catch JsonProcessingException e
+        (throw (ex-info "Invalid Response Body"
+                        {:type :s-exp.legba.response/invalid-body
+                         :schema body-schema
+                         :errors [{:pointer (-> body-schema meta :json-pointer)
+                                   :detail (.getOriginalMessage e)}]
+                         :response response}))))
+    (or (nil? body) (coll? body))
+    (json/clj->json-node body)))
+
 (defn validate-response-body
   "Performs eventual validation of response body"
   [{:as response
@@ -39,13 +59,14 @@
     (if-let [content (get ct-schema "content")]
       (if-let [media-type-object (mime-type/match-media-type {"content" content} content-type)]
         (let [body-schema (get media-type-object "schema")
-              ;; if we have a json-body we convert it to jsonnode for validation,
-              ;; other string bodies are validated as json strings, anything else
+              ;; json bodies are turned into a JsonNode for validation, other
+              ;; string bodies are validated as json strings, anything else
               ;; (streams, files) is not validated
-              json-body (json/json-content-type? content-type)
               body (cond
-                     json-body (json/clj->json-node body)
-                     (string? body) (json/clj->json-node body))]
+                     (json/json-content-type? content-type)
+                     (json-body-node response body body-schema)
+                     (string? body)
+                     (json/clj->json-node body))]
           (when-let [errors (when (and body-schema body)
                               (schema/validate schema
                                                body-schema
@@ -94,10 +115,11 @@
   response)
 
 (defn encode-body
-  "Encodes `response` body to a JSON string when its content-type is json"
+  "Encodes `response` collection body to a JSON string when its content-type is
+  json. Other bodies (strings, streams, files) are left untouched"
   [{:as response :keys [body headers]}]
   (cond-> response
-    (and (some? body) (json/json-content-type? (content-type headers)))
+    (and (coll? body) (json/json-content-type? (content-type headers)))
     (assoc :body (json/json-node->str (json/clj->json-node body)))))
 
 (defn validate

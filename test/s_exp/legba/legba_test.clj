@@ -814,3 +814,34 @@
     (is (thrown-with-msg? clojure.lang.ExceptionInfo
                           #"Missing handlers"
                           (l/ensure-route-coverage! {} (oas/read-schema schema))))))
+
+(deftest json-response-body-encoding-test
+  (let [call (fn [response & {:as opts}]
+               ((:handler (apply bodies-handler
+                                 :ranged-response (fn [_] response)
+                                 (mapcat identity opts)))
+                {:request-method :get :uri "/ranged"}))
+        no-validation {:validate-response (fn [response _ _ _] response)}
+        json {"content-type" "application/json"}
+        body-of (fn [{:keys [body]}] (if (string? body) body (slurp body)))]
+    (is (= "{\"a\":1}" (body-of (call {:status 201 :headers json :body (input-stream "{\"a\":1}")})))
+        "stream bodies are sent untouched")
+    (is (= "{\"a\":1}" (body-of (call {:status 201 :headers json :body "{\"a\":1}"} no-validation)))
+        "string bodies are sent untouched")
+    (is (= "{\"title\":\"nope\"}"
+           (body-of (call {:status 404
+                           :headers {"content-type" "application/problem+json"}
+                           :body "{\"title\":\"nope\"}"}
+                          no-validation))))
+    (is (= {:status 201 :body "{\"a\":1}"}
+           (select-keys (call {:status 201 :headers json :body "{\"a\":1}"}) [:status :body]))
+        "string bodies are validated as json")
+    (is (= [500 "#/http-problem-types/response-invalid-body"]
+           (let [{:keys [status body]} (read-body-as-edn (call {:status 201 :headers json :body "{}"}))]
+             [status (get body "type")])))
+    (is (= [500 "#/http-problem-types/response-invalid-body"]
+           (let [{:keys [status body]} (read-body-as-edn (call {:status 201 :headers json :body "{nope"}))]
+             [status (get body "type")]))
+        "malformed json string body")
+    (is (= "{\"a\":1}" (body-of (call {:status 201 :headers json :body {:a 1}})))
+        "collections are encoded")))
