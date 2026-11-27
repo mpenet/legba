@@ -150,6 +150,32 @@
               (.resolve (SchemaLocation/of schema-uri)
                         (str "#" json-pointer))))
 
+(defn- schema-registry
+  "Returns an OpenAPI 3.1 `SchemaRegistry`. `schemas` is an optional map of
+  schema-uri -> schema string to load schemas from"
+  [schemas]
+  (SchemaRegistry/withDialect
+   (Dialects/getOpenApi31)
+   (fn [^SchemaRegistry$Builder builder]
+     (doto builder
+       (.schemaCacheEnabled true)
+       (.schemaRegistryConfig schema-registry-config))
+     (when schemas
+       (.schemas builder ^java.util.Map (java.util.HashMap. ^java.util.Map schemas))))))
+
+(defn- load-schema
+  "Loads schema at `schema-uri` from `schema-registry`, see `read-schema`"
+  [^SchemaRegistry schema-registry schema-uri validate-schema]
+  (when validate-schema
+    (validate-schema! schema-registry schema-uri))
+  {:openapi-schema (-> schema-registry
+                       (get-schema schema-uri "")
+                       .getSchemaNode
+                       (json/json-node->clj {:key-fn identity})
+                       (json-pointer/annotate-tree))
+   :schema-uri schema-uri
+   :schema-registry schema-registry})
+
 (defn read-schema
   "Loads JSON or YAML schema from `schema-uri` and returns
   map (of :openapi-schema, :schema-uri, :schema-registry) that contains all the
@@ -157,22 +183,7 @@
   pointer)."
   [^String schema-uri & {:as _opts :keys [validate-schema]
                          :or {validate-schema true}}]
-  (let [schema-registry (SchemaRegistry/withDialect
-                         (Dialects/getOpenApi31)
-                         (fn [^SchemaRegistry$Builder builder]
-                           (doto builder
-                             (.schemaCacheEnabled true)
-                             (.schemaRegistryConfig schema-registry-config))))
-        _ (when validate-schema
-            (validate-schema! schema-registry schema-uri))
-        openapi-schema (-> schema-registry
-                           (get-schema schema-uri "")
-                           .getSchemaNode
-                           (json/json-node->clj {:key-fn identity})
-                           (json-pointer/annotate-tree))]
-    {:openapi-schema openapi-schema
-     :schema-uri schema-uri
-     :schema-registry schema-registry}))
+  (load-schema (schema-registry nil) schema-uri validate-schema))
 
 (defn read-schema-str
   "Loads a JSON or YAML OpenAPI schema from a raw string `s`.
@@ -189,25 +200,8 @@
   (let [schema-uri (or schema-uri (str "urn:legba:" (random-uuid)))
         json-str (if (= :yaml format)
                    (json/yaml-str->json-str s)
-                   s)
-        schema-registry (SchemaRegistry/withDialect
-                         (Dialects/getOpenApi31)
-                         (fn [^SchemaRegistry$Builder builder]
-                           (doto builder
-                             (.schemaCacheEnabled true)
-                             (.schemaRegistryConfig schema-registry-config)
-                             (.schemas ^java.util.Map (doto (java.util.HashMap.)
-                                                        (.put schema-uri json-str))))))
-        _ (when validate-schema
-            (validate-schema! schema-registry schema-uri))
-        openapi-schema (-> schema-registry
-                           (get-schema schema-uri "")
-                           .getSchemaNode
-                           (json/json-node->clj {:key-fn identity})
-                           (json-pointer/annotate-tree))]
-    {:openapi-schema openapi-schema
-     :schema-uri schema-uri
-     :schema-registry schema-registry}))
+                   s)]
+    (load-schema (schema-registry {schema-uri json-str}) schema-uri validate-schema)))
 
 (defn validate
   "Validates a `val` against `schema`"

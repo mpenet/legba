@@ -81,6 +81,28 @@
       (throw (ex-info "Schema invalid" {:type :s-exp.legba.json-schema/invalid-schema
                                         :errors errors})))))
 
+(defn- schema-registry
+  "Returns a draft 2020-12 `SchemaRegistry` using `config`. `schemas` is an
+  optional map of schema-uri -> schema string to load schemas from"
+  [^SchemaRegistryConfig config schemas]
+  (SchemaRegistry/withDefaultDialect
+   SpecificationVersion/DRAFT_2020_12
+   (fn [^SchemaRegistry$Builder builder]
+     (doto builder
+       (.schemaCacheEnabled true)
+       (.schemaRegistryConfig config))
+     (when schemas
+       (.schemas builder ^java.util.Map (HashMap. ^java.util.Map schemas))))))
+
+(defn- load-schema
+  "Loads schema at `schema-uri` from `schema-registry`, validating it against
+  the draft 2020-12 meta-schema when `validate-schema`"
+  [^SchemaRegistry schema-registry ^String schema-uri validate-schema]
+  (let [s (.getSchema schema-registry (SchemaLocation/of schema-uri))]
+    (when validate-schema
+      (validate-schema! s))
+    s))
+
 (defn read-schema
   "Loads and builds a JSON Schema validator instance from a URI or file path.
 
@@ -108,16 +130,9 @@
    & {:as _opts :keys [schema-registry-config validate-schema]
       :or {schema-registry-config schema-registry-config
            validate-schema true}}]
-  (let [schema-registry (SchemaRegistry/withDefaultDialect
-                         SpecificationVersion/DRAFT_2020_12
-                         (fn [^SchemaRegistry$Builder builder]
-                           (doto builder
-                             (.schemaCacheEnabled true)
-                             (.schemaRegistryConfig schema-registry-config))))
-        s (.getSchema schema-registry (SchemaLocation/of schema-uri))]
-    (when validate-schema
-      (validate-schema! s))
-    s))
+  (load-schema (schema-registry schema-registry-config nil)
+               schema-uri
+               validate-schema))
 
 (def ^:deprecated schema
   "Alias for `read-schema`. Loads and builds a JSON Schema validator from a URI."
@@ -137,19 +152,10 @@
    & {:as _opts :keys [schema-uri schema-registry-config validate-schema]
       :or {schema-registry-config schema-registry-config
            validate-schema true}}]
-  (let [schema-uri (or schema-uri (str "urn:legba:" (random-uuid)))
-        schema-registry (SchemaRegistry/withDefaultDialect
-                         SpecificationVersion/DRAFT_2020_12
-                         (fn [^SchemaRegistry$Builder builder]
-                           (doto builder
-                             (.schemaCacheEnabled true)
-                             (.schemaRegistryConfig schema-registry-config)
-                             (.schemas ^java.util.Map (doto (HashMap.)
-                                                        (.put schema-uri s))))))
-        loaded (.getSchema schema-registry (SchemaLocation/of schema-uri))]
-    (when validate-schema
-      (validate-schema! loaded))
-    loaded))
+  (let [schema-uri (or schema-uri (str "urn:legba:" (random-uuid)))]
+    (load-schema (schema-registry schema-registry-config {schema-uri s})
+                 schema-uri
+                 validate-schema)))
 
 (defn validate
   "Validates a value against a previously loaded or constructed schema.
