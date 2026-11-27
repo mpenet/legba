@@ -552,3 +552,24 @@
     (is (= 400 (status "limit=abc")))
     (is (= 200 (status "q=a%22b%5Cc")) "quote and backslash")
     (is (= 200 (status "q=%01")) "control character")))
+
+(defn bodies-handler
+  [& {:as opts}]
+  (let [seen (atom nil)
+        record (fn [request] (reset! seen request) {:status 204})]
+    {:seen seen
+     :handler (l/routing-handler {[:post "/text"] record
+                                  [:post "/json"] record
+                                  [:post "/form"] record
+                                  [:get "/health"] (fn [request] ((:health-response opts) request))}
+                                 "classpath://schema/oas/3.1/bodies.json"
+                                 opts)}))
+
+(deftest non-json-request-body-test
+  (let [{:keys [seen handler]} (bodies-handler)]
+    (is (= 204 (:status (handler {:request-method :post
+                                  :uri "/text"
+                                  :headers {"content-type" "text/plain"}
+                                  :body (input-stream "hello world")}))))
+    (is (= "hello world" (slurp (:body @seen)))
+        "body is passed through untouched")))

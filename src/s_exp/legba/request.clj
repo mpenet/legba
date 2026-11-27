@@ -156,15 +156,17 @@
             ;; validator and then later turn that jsonnode into a clj thing.
             ;; For multipart/form-data, Ring parses fields into :multipart-params,
             ;; so we convert that map to a JsonNode for schema validation.
+            ;; Other content types are not validated and the body is left untouched.
             (let [json-body (json/json-content-type? content-type)
                   body (cond
                          json-body (read-json-body body body-schema)
                          multipart-body (json/clj->json-node (:multipart-params request))
                          :else body)]
-              (when-let [errors (schema/validate schema
-                                                 body-schema
-                                                 body
-                                                 opts)]
+              (when-let [errors (when (or json-body multipart-body)
+                                  (schema/validate schema
+                                                   body-schema
+                                                   body
+                                                   opts))]
                 (throw (ex-info "Invalid Request Body"
                                 {:type :s-exp.legba.request/invalid-body
                                  :schema body-schema
