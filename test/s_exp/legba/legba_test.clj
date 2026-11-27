@@ -694,3 +694,15 @@
                               "classpath://test_path_params.json")]
     (is (= {:status 200 :body {"itemId" item-id}}
            (read-body-as-edn (h {:request-method :get :uri (str "/item/" item-id)}))))))
+
+(deftest response-headers-case-insensitive-test
+  (let [h (make-handler {:headers-test-response
+                         {:status 200
+                          :headers {"content-type" "application/json"
+                                    "x-required-header" "present"
+                                    "X-OPTIONAL-HEADER" 42}
+                          :body {:ok true}}}
+                        {})
+        {:keys [status body]} (read-body-as-edn (h {:request-method :get :uri "/headers-test"}))]
+    (is (= 500 status) "headers are matched regardless of case")
+    (is (= "Invalid Response Header: X-Optional-Header:42" (get body "title")))))

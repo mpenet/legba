@@ -63,30 +63,31 @@
 
 (defn validate-response-headers
   "Performs validation of response headers"
-  [{:as response :keys [status] :or {status 200}}
+  [{:as response :keys [status headers] :or {status 200}}
    schema sub-schema opts]
   (when-let [headers-schema (get (status-schema sub-schema status) "headers")]
-    (doseq [[header-name header-schema] headers-schema
-            :let [header-val (get-in response [:headers header-name] ::missing)
-                  required (get header-schema "required")
-                  missing-val (= ::missing header-val)]]
-      (if missing-val
-        (when required
-          (throw (ex-info (format "Missing required Response Header: %s" header-name)
-                          {:type :s-exp.legba.response/invalid-header
-                           :schema headers-schema
-                           :errors [{:message (format "Required header '%s' is missing" header-name)}]
-                           :response response})))
-        (when-let [errors (schema/validate schema (get header-schema "schema")
-                                           (json/clj->json-node header-val)
-                                           opts)]
-          (throw (ex-info (format "Invalid Response Header: %s:%s"
-                                  header-name
-                                  header-val)
-                          {:type :s-exp.legba.response/invalid-header
-                           :schema headers-schema
-                           :errors errors
-                           :response response}))))))
+    (let [headers (some-> headers (update-keys str/lower-case))]
+      (doseq [[header-name header-schema] headers-schema
+              :let [header-val (get headers (str/lower-case header-name) ::missing)
+                    required (get header-schema "required")
+                    missing-val (= ::missing header-val)]]
+        (if missing-val
+          (when required
+            (throw (ex-info (format "Missing required Response Header: %s" header-name)
+                            {:type :s-exp.legba.response/invalid-header
+                             :schema headers-schema
+                             :errors [{:message (format "Required header '%s' is missing" header-name)}]
+                             :response response})))
+          (when-let [errors (schema/validate schema (get header-schema "schema")
+                                             (json/clj->json-node header-val)
+                                             opts)]
+            (throw (ex-info (format "Invalid Response Header: %s:%s"
+                                    header-name
+                                    header-val)
+                            {:type :s-exp.legba.response/invalid-header
+                             :schema headers-schema
+                             :errors errors
+                             :response response})))))))
   response)
 
 (defn encode-body
