@@ -57,6 +57,33 @@
         [nil (.getOriginalMessage e)]))
     [(json/clj->json-node (or v "")) nil]))
 
+(defn- array-schema?
+  "Returns true if `value-schema`, following a local top level $ref, is of type
+  array"
+  [openapi-schema value-schema]
+  (let [value-schema (try
+                       (schema/resolve-ref openapi-schema value-schema)
+                       (catch clojure.lang.ExceptionInfo _
+                         value-schema))
+        t (get value-schema "type")]
+    (or (= "array" t)
+        (and (sequential? t) (some #{"array"} t)))))
+
+(defn- array-param-value
+  "Returns value `v` of array parameter `param` located `in` as a vector,
+  splitting values as per the parameter style and explode properties"
+  [v param in]
+  (let [style (get param "style" (if (#{"query" "cookie"} in) "form" "simple"))
+        explode (get param "explode" (= "form" style))
+        delimiter (case style
+                    "spaceDelimited" #" "
+                    "pipeDelimited" #"\|"
+                    #",")
+        vs (if (sequential? v) v [v])]
+    (if (or (= "simple" style) (not explode))
+      (into [] (mapcat #(str/split % delimiter)) vs)
+      (vec vs))))
+
 (defn- validate-params
   "Validates `params`, a map of parameter name -> parameter object, against
   values returned by `(param-val request param-name)`. `in` is the parameters
@@ -74,6 +101,11 @@
                        :schema param-schema}))
       (not missing)
       (let [[value-schema media-type] (param-value-schema param-schema)
+            v (cond-> v
+                (and value-schema
+                     (nil? media-type)
+                     (array-schema? (:openapi-schema schema) value-schema))
+                (array-param-value param-schema in))
             [node parse-error] (param-json-node v media-type)]
         (when-let [errors (cond
                             parse-error

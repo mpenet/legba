@@ -900,3 +900,18 @@
                                          :headers {"content-type" "multipart/form-data"}
                                          :body (input-stream "garbage")}))]
     (is (= [400 "#/http-problem-types/request-invalid-body"] [status (get body "type")]))))
+
+(deftest array-params-test
+  (let [h (test-routing-handler {} "classpath://schema/oas/3.1/params.json")
+        status (fn [qs & [headers]]
+                 (:status (h {:request-method :get :uri "/arrays" :query-string qs :headers (or headers {})})))]
+    (is (= 200 (status "nums=1&nums=2")))
+    (is (= 200 (status "nums=5")) "single value of exploded array")
+    (is (= 400 (status "nums=abc")) "single value items are validated")
+    (is (= 200 (status "ids=1,2,3")) "explode false splits on comma")
+    (is (= 400 (status "ids=1,x")))
+    (is (= 400 (status "ids=abc")))
+    (is (= 200 (status "piped=1|2")))
+    (is (= 400 (status "piped=1|x")))
+    (is (= 200 (status nil {"x-ids" "1,2"})) "simple style header array")
+    (is (= 400 (status nil {"x-ids" "1,x"})))))

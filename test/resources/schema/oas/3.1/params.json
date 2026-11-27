@@ -182,6 +182,70 @@
           }
         }
       }
+    },
+    "/arrays": {
+      "get": {
+        "parameters": [
+          {
+            "name": "nums",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Ints"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "name": "piped",
+            "in": "query",
+            "style": "pipeDelimited",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "name": "X-Ids",
+            "in": "header",
+            "schema": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "integer"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Ints": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      }
     }
   }
 }
