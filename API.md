@@ -1,5 +1,5 @@
 # Table of contents
--  [`s-exp.legba`](#s-exp.legba) 
+-  [`s-exp.legba`](#s-exp.legba)  - Builds ring handlers and middlewares validating requests and responses against an OpenAPI 3.1 schema, routing requests to the matching handler.
     -  [`default-options`](#s-exp.legba/default-options) - Default options used by openapi-handler.
     -  [`ensure-route-coverage!`](#s-exp.legba/ensure-route-coverage!) - Checks that a map of openapi-handlers covers all paths defined by the schema.
     -  [`handlers`](#s-exp.legba/handlers) - From a map of [method path] -> ring handler returns a map of [method path] -> openapi-wrapped-handler.
@@ -10,7 +10,8 @@
     -  [`-json-node->clj`](#s-exp.legba.json/-json-node->clj)
     -  [`JsonNodeToClj`](#s-exp.legba.json/JsonNodeToClj)
     -  [`clj->json-node`](#s-exp.legba.json/clj->json-node) - Takes a clj value and converts it to a Jackson JsonNode.
-    -  [`json-content-type?`](#s-exp.legba.json/json-content-type?) - Returns true if <code>content-type</code> is <code>application/json</code>.
+    -  [`form-urlencoded-content-type?`](#s-exp.legba.json/form-urlencoded-content-type?) - Returns true if <code>content-type</code> is <code>application/x-www-form-urlencoded</code>.
+    -  [`json-content-type?`](#s-exp.legba.json/json-content-type?) - Returns true if <code>content-type</code> is <code>application/json</code> or a <code>+json</code> structured syntax suffix type (ex: <code>application/problem+json</code>).
     -  [`json-mapper-default`](#s-exp.legba.json/json-mapper-default)
     -  [`json-node->clj`](#s-exp.legba.json/json-node->clj) - Takes a Jackson JsonNode returns an equivalent clj datastructure.
     -  [`json-node->str`](#s-exp.legba.json/json-node->str) - Takes a Jackson JsonNode and returns an equivalent String value.
@@ -36,41 +37,46 @@
     -  [`validate!`](#s-exp.legba.json-schema/validate!) - Validates a value against a given JSON Schema and throws if invalid.
     -  [`validate-schema!`](#s-exp.legba.json-schema/validate-schema!) - Validates a loaded JSON Schema against the JSON Schema draft 2020-12 meta-schema.
     -  [`validation-result`](#s-exp.legba.json-schema/validation-result) - Extracts and formats schema validation errors from a ValidationResult object.
--  [`s-exp.legba.middleware`](#s-exp.legba.middleware) 
+-  [`s-exp.legba.middleware`](#s-exp.legba.middleware)  - Ring middlewares performing OpenAPI validation of a single operation and turning validation errors into rfc9457 problem responses.
     -  [`ex->response`](#s-exp.legba.middleware/ex->response)
     -  [`ex->rfc9457-type`](#s-exp.legba.middleware/ex->rfc9457-type)
     -  [`wrap-error-response`](#s-exp.legba.middleware/wrap-error-response) - Wraps handler with error checking middleware that will transform validation Exceptions to equivalent http response, as infered per <code>ex-&gt;response</code>.
     -  [`wrap-error-response-fn`](#s-exp.legba.middleware/wrap-error-response-fn)
     -  [`wrap-validation`](#s-exp.legba.middleware/wrap-validation) - Middleware that wraps a standard RING handler with OpenAPI request and response validation.
--  [`s-exp.legba.mime-type`](#s-exp.legba.mime-type) 
+-  [`s-exp.legba.mime-type`](#s-exp.legba.mime-type)  - Matching of content-types against OpenAPI "content" media type keys, including wildcards.
+    -  [`match-media-type`](#s-exp.legba.mime-type/match-media-type) - Matches <code>content-type</code> with <code>schema</code> "content", returns the matching Media Type Object.
     -  [`match-mime-type?`](#s-exp.legba.mime-type/match-mime-type?)
     -  [`match-schema-mime-type`](#s-exp.legba.mime-type/match-schema-mime-type) - Matches <code>content-type</code> with <code>schema</code>, return resulting <code>sub-schema</code>.
--  [`s-exp.legba.openapi-schema`](#s-exp.legba.openapi-schema) 
+-  [`s-exp.legba.openapi-schema`](#s-exp.legba.openapi-schema)  - Loading, $ref resolution and validation of OpenAPI 3.1 schemas and of values against their sub-schemas.
     -  [`get-schema`](#s-exp.legba.openapi-schema/get-schema) - Returns json-schema from schema-registry at <code>schema-uri</code>/<code>json-pointer</code>.
+    -  [`merge-path-parameters`](#s-exp.legba.openapi-schema/merge-path-parameters) - Adds path item level <code>path-parameters</code> to <code>operation</code> parameters.
     -  [`read-schema`](#s-exp.legba.openapi-schema/read-schema) - Loads JSON or YAML schema from <code>schema-uri</code> and returns map (of :openapi-schema, :schema-uri, :schema-registry) that contains all the necessary information to perform <code>validate!</code> calls later (minus a JSON pointer).
     -  [`read-schema-str`](#s-exp.legba.openapi-schema/read-schema-str) - Loads a JSON or YAML OpenAPI schema from a raw string <code>s</code>.
+    -  [`resolve-operation-refs`](#s-exp.legba.openapi-schema/resolve-operation-refs) - Resolves the Reference Objects of an operation <code>sub-schema</code>: parameters, requestBody, responses and response headers.
+    -  [`resolve-ref`](#s-exp.legba.openapi-schema/resolve-ref) - Follows local <code>$ref</code>s (<code>#/...</code>) from <code>node</code> to the referenced node within <code>openapi-schema</code>.
     -  [`schema->routes-schema`](#s-exp.legba.openapi-schema/schema->routes-schema)
     -  [`schema-registry-config`](#s-exp.legba.openapi-schema/schema-registry-config) - Default reusable <code>SchemaRegistryConfig</code> instance.
     -  [`validate`](#s-exp.legba.openapi-schema/validate) - Validates a <code>val</code> against <code>schema</code>.
     -  [`validate-schema!`](#s-exp.legba.openapi-schema/validate-schema!) - Validates a user-provided JSON schema against the OpenAPI 3.1 base schema.
 -  [`s-exp.legba.overlay`](#s-exp.legba.overlay)  - Provides overlay manipulation utilities for OpenAPI schemas, enabling dynamic updates or removals on schema documents using OpenAPI Overlay instructions.
     -  [`apply`](#s-exp.legba.overlay/apply) - Apply overlay actions (update/remove) to the given OpenAPI schema string.
-    -  [`conf`](#s-exp.legba.overlay/conf)
--  [`s-exp.legba.request`](#s-exp.legba.request) 
+-  [`s-exp.legba.request`](#s-exp.legba.request)  - Validation of ring requests parameters and body against an OpenAPI operation.
     -  [`cookie-params-schema`](#s-exp.legba.request/cookie-params-schema) - Matches <code>param-type</code> for "cookie".
+    -  [`header-params-schema`](#s-exp.legba.request/header-params-schema) - Matches <code>param-type</code> for "header".
     -  [`path-params-schema`](#s-exp.legba.request/path-params-schema) - Matches <code>param-type</code> for "path".
     -  [`query-params-schema`](#s-exp.legba.request/query-params-schema) - Matches <code>param-type</code> for "query".
     -  [`validate`](#s-exp.legba.request/validate) - Performs validation of RING request map.
     -  [`validate-body`](#s-exp.legba.request/validate-body) - Performs eventual validation of request <code>:body</code>.
     -  [`validate-cookie-params`](#s-exp.legba.request/validate-cookie-params) - Performs eventual validation of "parameters" of type "cookie".
-    -  [`validate-method-params`](#s-exp.legba.request/validate-method-params) - Performs extensive validation of "path" "parameters".
-    -  [`validate-path-params`](#s-exp.legba.request/validate-path-params) - Performs extensive validation of "path" "parameters".
+    -  [`validate-header-params`](#s-exp.legba.request/validate-header-params) - Performs eventual validation of "parameters" of type "header".
+    -  [`validate-path-params`](#s-exp.legba.request/validate-path-params) - Performs eventual validation of "parameters" of type "path".
     -  [`validate-query-params`](#s-exp.legba.request/validate-query-params) - Performs eventual validation of "parameters" of type "query".
--  [`s-exp.legba.response`](#s-exp.legba.response) 
+-  [`s-exp.legba.response`](#s-exp.legba.response)  - Validation of ring responses headers and body against an OpenAPI operation, and JSON encoding of response bodies.
+    -  [`encode-body`](#s-exp.legba.response/encode-body) - Encodes <code>response</code> body to a JSON string when its content-type is json.
     -  [`validate`](#s-exp.legba.response/validate) - Performs validation of RING response map.
     -  [`validate-response-body`](#s-exp.legba.response/validate-response-body) - Performs eventual validation of response body.
     -  [`validate-response-headers`](#s-exp.legba.response/validate-response-headers) - Performs validation of response headers.
--  [`s-exp.legba.router`](#s-exp.legba.router) 
+-  [`s-exp.legba.router`](#s-exp.legba.router)  - Routing of ring requests to handlers by method and OpenAPI path template.
     -  [`match`](#s-exp.legba.router/match)
     -  [`router`](#s-exp.legba.router/router) - Creates a router that matches by method/path for a given <code>schema</code>.
 
@@ -78,6 +84,8 @@
 # <a name="s-exp.legba">s-exp.legba</a>
 
 
+Builds ring handlers and middlewares validating requests and responses
+  against an OpenAPI 3.1 schema, routing requests to the matching handler
 
 
 
@@ -88,7 +96,7 @@
 
 
 Default options used by openapi-handler
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L9-L17">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L12-L21">Source</a></sub></p>
 
 ## <a name="s-exp.legba/ensure-route-coverage!">`ensure-route-coverage!`</a><a name="s-exp.legba/ensure-route-coverage!"></a>
 ``` clojure
@@ -97,7 +105,7 @@ Default options used by openapi-handler
 ```
 
 Checks that a map of openapi-handlers covers all paths defined by the schema
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L19-L32">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L23-L36">Source</a></sub></p>
 
 ## <a name="s-exp.legba/handlers">`handlers`</a><a name="s-exp.legba/handlers"></a>
 ``` clojure
@@ -122,7 +130,12 @@ From a map of [method path] -> ring handler returns a map of [method path] ->
 
   * `:include-schema`: - adds the path-relevant schema portion to the
   request-map under `:s-exp.legba/schema` (`false` by default)
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L73-L100">Source</a></sub></p>
+
+  * `:validate-response` - function of `response`, `schema`, `sub-schema` and
+  `opts` returning the response to send. Defaults to a function returning the
+  response unvalidated, [`s-exp.legba.response/validate`](#s-exp.legba.response/validate) validates the response
+  and throws on invalid responses
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L83-L115">Source</a></sub></p>
 
 ## <a name="s-exp.legba/middlewares">`middlewares`</a><a name="s-exp.legba/middlewares"></a>
 ``` clojure
@@ -151,7 +164,12 @@ From a sequence of [method path] tuples returns a map of [method path] ->
   * `:schema-src-type` - `:path` (default) to load from a URI/path via
   `read-schema`, or `:string` to load from a raw JSON/YAML string via
   `read-schema-str`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L34-L71">Source</a></sub></p>
+
+  * `:validate-response` - function of `response`, `schema`, `sub-schema` and
+  `opts` returning the response to send. Defaults to a function returning the
+  response unvalidated, [`s-exp.legba.response/validate`](#s-exp.legba.response/validate) validates the response
+  and throws on invalid responses
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L38-L81">Source</a></sub></p>
 
 ## <a name="s-exp.legba/routing-handler">`routing-handler`</a><a name="s-exp.legba/routing-handler"></a>
 ``` clojure
@@ -162,17 +180,17 @@ From a sequence of [method path] tuples returns a map of [method path] ->
 Same as [`routing-handler*`](#s-exp.legba/routing-handler*) but wraps with
   [`s-exp.legba.middleware/wrap-error-response`](#s-exp.legba.middleware/wrap-error-response) middleware turning exceptions
   into nicely formatted error responses
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L139-L148">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L156-L165">Source</a></sub></p>
 
 ## <a name="s-exp.legba/routing-handler*">`routing-handler*`</a><a name="s-exp.legba/routing-handler*"></a>
 ``` clojure
 
-(routing-handler* routes schema-src & {:as opts, :keys [path-params-key]})
+(routing-handler* routes schema-src & {:as opts})
 ```
 
 Takes a map of routes as [method path] -> ring-handler, turns them into a map
   of routes to openapi handlers then creates a handler that will dispatch on the
-  appropriate openapi handler from a potential router match. If not match is
+  appropriate openapi handler from a potential router match. If no match is
   found, returns `not-found-response`.
 
   Options:
@@ -191,8 +209,11 @@ Takes a map of routes as [method path] -> ring-handler, turns them into a map
 
   * `:extra-routes` - extra routes to be passed to the underlying router
 
-  throw and assocs the error on the ring response as response-validation-error.  
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L102-L137">Source</a></sub></p>
+  * `:validate-response` - function of `response`, `schema`, `sub-schema` and
+  `opts` returning the response to send. Defaults to a function returning the
+  response unvalidated, [`s-exp.legba.response/validate`](#s-exp.legba.response/validate) validates the response
+  and throws on invalid responses
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L117-L154">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.json">s-exp.legba.json</a>
@@ -208,13 +229,13 @@ Simple utils to convert to and from jsonNode
 
 (-json-node->clj node opts)
 ```
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L62-L62">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L64-L64">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/JsonNodeToClj">`JsonNodeToClj`</a><a name="s-exp.legba.json/JsonNodeToClj"></a>
 
 
 
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L61-L62">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L63-L64">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/clj->json-node">`clj->json-node`</a><a name="s-exp.legba.json/clj->json-node"></a>
 ``` clojure
@@ -223,7 +244,16 @@ Simple utils to convert to and from jsonNode
 ```
 
 Takes a clj value and converts it to a Jackson JsonNode
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L143-L146">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L153-L156">Source</a></sub></p>
+
+## <a name="s-exp.legba.json/form-urlencoded-content-type?">`form-urlencoded-content-type?`</a><a name="s-exp.legba.json/form-urlencoded-content-type?"></a>
+``` clojure
+
+(form-urlencoded-content-type? content-type)
+```
+
+Returns true if `content-type` is `application/x-www-form-urlencoded`
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L175-L179">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/json-content-type?">`json-content-type?`</a><a name="s-exp.legba.json/json-content-type?"></a>
 ``` clojure
@@ -231,14 +261,15 @@ Takes a clj value and converts it to a Jackson JsonNode
 (json-content-type? content-type)
 ```
 
-Returns true if `content-type` is `application/json`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L148-L152">Source</a></sub></p>
+Returns true if `content-type` is `application/json` or a `+json`
+  structured syntax suffix type (ex: `application/problem+json`)
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L158-L163">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/json-mapper-default">`json-mapper-default`</a><a name="s-exp.legba.json/json-mapper-default"></a>
 
 
 
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L36-L38">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L38-L40">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/json-node->clj">`json-node->clj`</a><a name="s-exp.legba.json/json-node->clj"></a>
 ``` clojure
@@ -249,7 +280,7 @@ Returns true if `content-type` is `application/json`
 
 Takes a Jackson JsonNode returns an equivalent clj datastructure.
   `:key-fn` controls how map-entries keys are decoded, defaulting to `keyword`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L124-L130">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L134-L140">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/json-node->str">`json-node->str`</a><a name="s-exp.legba.json/json-node->str"></a>
 ``` clojure
@@ -258,7 +289,7 @@ Takes a Jackson JsonNode returns an equivalent clj datastructure.
 ```
 
 Takes a Jackson JsonNode and returns an equivalent String value
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L138-L141">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L148-L151">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/multipart-content-type?">`multipart-content-type?`</a><a name="s-exp.legba.json/multipart-content-type?"></a>
 ``` clojure
@@ -267,7 +298,7 @@ Takes a Jackson JsonNode and returns an equivalent String value
 ```
 
 Returns true if `content-type` is `multipart/form-data`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L164-L168">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L181-L185">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/set-mapper-defaults!">`set-mapper-defaults!`</a><a name="s-exp.legba.json/set-mapper-defaults!"></a>
 ``` clojure
@@ -277,7 +308,7 @@ Returns true if `content-type` is `multipart/form-data`
 
 Sets sane defaults on jsonista, without this jsonista will do mad stuff such as
   serializing POJO fields as json attributes
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L24-L34">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L26-L36">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/str->json-node">`str->json-node`</a><a name="s-exp.legba.json/str->json-node"></a>
 ``` clojure
@@ -286,13 +317,13 @@ Sets sane defaults on jsonista, without this jsonista will do mad stuff such as
 ```
 
 Takes a json-str String and returns a Jackson JsonNode
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L132-L136">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L142-L146">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/yaml-mapper">`yaml-mapper`</a><a name="s-exp.legba.json/yaml-mapper"></a>
 
 
 
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L154-L155">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L165-L166">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json/yaml-str->json-str">`yaml-str->json-str`</a><a name="s-exp.legba.json/yaml-str->json-str"></a>
 ``` clojure
@@ -301,7 +332,7 @@ Takes a json-str String and returns a Jackson JsonNode
 ```
 
 Converts a YAML string to a JSON string
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L157-L162">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json.clj#L168-L173">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.json-pointer">s-exp.legba.json-pointer</a>
@@ -413,14 +444,14 @@ Loads and builds a JSON Schema validator instance from a URI or file path.
 
   Returns:
 
-    An instance of the JSON Schema validator (`com.networknt.schema.JsonSchema`).
+    An instance of the JSON Schema validator (`com.networknt.schema.Schema`).
     This object can be reused to validate multiple values or payloads.
 
   Example:
-    (schema "classpath:///tmp/foo.schema.json")
-    (schema "file:///data/schema/bar.json")
-    (schema "https://schemas.org/example.schema.json")
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L84-L120">Source</a></sub></p>
+    (read-schema "classpath:///tmp/foo.schema.json")
+    (read-schema "file:///data/schema/bar.json")
+    (read-schema "https://schemas.org/example.schema.json")
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L103-L132">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json-schema/read-schema-str">`read-schema-str`</a><a name="s-exp.legba.json-schema/read-schema-str"></a>
 ``` clojure
@@ -438,11 +469,11 @@ Loads and builds a JSON Schema validator from a raw JSON string `s`.
   An optional `:schema-uri` can be provided to anchor `$ref` resolution; if
   omitted a random `urn:legba:<uuid>` URI is generated.
 
-  Options mirror [`schema`](#s-exp.legba.json-schema/schema): `:schema-registry-config`, `:validate-schema`
+  Options mirror [`read-schema`](#s-exp.legba.json-schema/read-schema): `:schema-registry-config`, `:validate-schema`
   (default true).
 
-  Returns a `com.networknt.schema.JsonSchema` instance.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L126-L152">Source</a></sub></p>
+  Returns a `com.networknt.schema.Schema` instance.
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L138-L155">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json-schema/schema">`schema`</a><a name="s-exp.legba.json-schema/schema"></a>
 
@@ -450,7 +481,7 @@ Loads and builds a JSON Schema validator from a raw JSON string `s`.
 
 
 Alias for [`read-schema`](#s-exp.legba.json-schema/read-schema). Loads and builds a JSON Schema validator from a URI.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L122-L124">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L134-L136">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json-schema/schema-registry-config">`schema-registry-config`</a><a name="s-exp.legba.json-schema/schema-registry-config"></a>
 
@@ -462,12 +493,10 @@ Default reusable `SchemaRegistryConfig` instance.
   This configures the validator to:
   - Enable JSON Schema reference preloading and caching
   - Enable format assertions (per the JSON Schema spec)
-  - Set maximum reference nesting depth to 40
-  - Handle `nullable` fields correctly
   - Use `JSON_PATH` for error paths in validation results
 
   This config can be reused for schema load/validation for performance and consistency.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L20-L37">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L19-L34">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json-schema/validate">`validate`</a><a name="s-exp.legba.json-schema/validate"></a>
 ``` clojure
@@ -478,7 +507,7 @@ Default reusable `SchemaRegistryConfig` instance.
 Validates a value against a previously loaded or constructed schema.
 
   Arguments:
-    - [[`schema`](#s-exp.legba.json-schema/schema)](#s-exp.legba.json-schema/schema): The schema object returned from [[`schema`](#s-exp.legba.json-schema/schema)](#s-exp.legba.json-schema/schema)
+    - [`schema`](#s-exp.legba.json-schema/schema): The schema object returned from [`read-schema`](#s-exp.legba.json-schema/read-schema)
     - `val`: The input to validate. Can be a JsonNode or a JSON string.
     - `:validation-result` (optional): Override for the function used to extract
   validation errors (defaults to this namespace's [[`validation-result`](#s-exp.legba.json-schema/validation-result)](#s-exp.legba.json-schema/validation-result)).
@@ -489,7 +518,7 @@ Validates a value against a previously loaded or constructed schema.
   Example:
     (validate myschema "{"foo":42}")
     (validate myschema my-jackson-json-node)
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L154-L187">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L157-L190">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json-schema/validate!">`validate!`</a><a name="s-exp.legba.json-schema/validate!"></a>
 ``` clojure
@@ -500,7 +529,7 @@ Validates a value against a previously loaded or constructed schema.
 Validates a value against a given JSON Schema and throws if invalid.
 
   Arguments:
-    - [[`schema`](#s-exp.legba.json-schema/schema)](#s-exp.legba.json-schema/schema) (JsonSchema): A schema instance created by the [[`schema`](#s-exp.legba.json-schema/schema)](#s-exp.legba.json-schema/schema) function.
+    - [`schema`](#s-exp.legba.json-schema/schema) (Schema): A schema instance created by [`read-schema`](#s-exp.legba.json-schema/read-schema).
     - `val`: The data to validate (can be a Jackson JsonNode or a JSON string).
     - Optional keyword arguments:
         - `:validation-result`: Custom function to extract validation errors
@@ -518,7 +547,7 @@ Validates a value against a given JSON Schema and throws if invalid.
     (validate! myschema my-jackson-json-node)
 
   Useful for workflows where validation failure should abort or be handled via exception.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L189-L216">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L192-L219">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json-schema/validate-schema!">`validate-schema!`</a><a name="s-exp.legba.json-schema/validate-schema!"></a>
 ``` clojure
@@ -530,7 +559,7 @@ Validates a loaded JSON Schema against the JSON Schema draft 2020-12
   meta-schema. Throws an ex-info with `:type
   :s-exp.legba.json-schema/invalid-schema` and `:errors` if the schema does not
   conform.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L67-L82">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L64-L79">Source</a></sub></p>
 
 ## <a name="s-exp.legba.json-schema/validation-result">`validation-result`</a><a name="s-exp.legba.json-schema/validation-result"></a>
 ``` clojure
@@ -549,12 +578,14 @@ Extracts and formats schema validation errors from a ValidationResult object.
 
   Returns nil if there are no errors. Useful for turning validator output into
   a more consumable shape for clients, APIs, or error reporting.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L39-L61">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/json_schema.clj#L36-L58">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.middleware">s-exp.legba.middleware</a>
 
 
+Ring middlewares performing OpenAPI validation of a single operation and
+  turning validation errors into rfc9457 problem responses
 
 
 
@@ -563,13 +594,13 @@ Extracts and formats schema validation errors from a ValidationResult object.
 
 
 
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L51-L53">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L64-L66">Source</a></sub></p>
 
 ## <a name="s-exp.legba.middleware/ex->rfc9457-type">`ex->rfc9457-type`</a><a name="s-exp.legba.middleware/ex->rfc9457-type"></a>
 
 
 
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L36-L37">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L49-L50">Source</a></sub></p>
 
 ## <a name="s-exp.legba.middleware/wrap-error-response">`wrap-error-response`</a><a name="s-exp.legba.middleware/wrap-error-response"></a>
 ``` clojure
@@ -579,14 +610,14 @@ Extracts and formats schema validation errors from a ValidationResult object.
 
 Wraps handler with error checking middleware that will transform validation
   Exceptions to equivalent http response, as infered per [`ex->response`](#s-exp.legba.middleware/ex->response)
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L82-L87">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L106-L111">Source</a></sub></p>
 
 ## <a name="s-exp.legba.middleware/wrap-error-response-fn">`wrap-error-response-fn`</a><a name="s-exp.legba.middleware/wrap-error-response-fn"></a>
 ``` clojure
 
-(wrap-error-response-fn handler req {:as opts})
+(wrap-error-response-fn handler req opts)
 ```
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L73-L80">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L97-L104">Source</a></sub></p>
 
 ## <a name="s-exp.legba.middleware/wrap-validation">`wrap-validation`</a><a name="s-exp.legba.middleware/wrap-validation"></a>
 ``` clojure
@@ -597,24 +628,36 @@ Wraps handler with error checking middleware that will transform validation
 Middleware that wraps a standard RING handler with OpenAPI request and response validation.
   Validates both the incoming request and outgoing response according to the
   provided `schema`, for the specified HTTP `method` and `path`. Additional
-  options:, such as including the validation schema with each
+  options, such as including the validation schema with each
   request (`include-schema`).
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L8-L34">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/middleware.clj#L11-L47">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.mime-type">s-exp.legba.mime-type</a>
 
 
+Matching of content-types against OpenAPI "content" media type keys,
+  including wildcards
 
 
 
+
+## <a name="s-exp.legba.mime-type/match-media-type">`match-media-type`</a><a name="s-exp.legba.mime-type/match-media-type"></a>
+``` clojure
+
+(match-media-type schema content-type)
+```
+
+Matches `content-type` with `schema` "content", returns the matching Media
+  Type Object. The most specific matching media type wins
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/mime_type.clj#L38-L45">Source</a></sub></p>
 
 ## <a name="s-exp.legba.mime-type/match-mime-type?">`match-mime-type?`</a><a name="s-exp.legba.mime-type/match-mime-type?"></a>
 ``` clojure
 
 (match-mime-type? mime-type-ptn mime-type)
 ```
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/mime_type.clj#L10-L20">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/mime_type.clj#L16-L26">Source</a></sub></p>
 
 ## <a name="s-exp.legba.mime-type/match-schema-mime-type">`match-schema-mime-type`</a><a name="s-exp.legba.mime-type/match-schema-mime-type"></a>
 ``` clojure
@@ -622,13 +665,16 @@ Middleware that wraps a standard RING handler with OpenAPI request and response 
 (match-schema-mime-type schema content-type)
 ```
 
-Matches `content-type` with `schema`, return resulting `sub-schema`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/mime_type.clj#L22-L30">Source</a></sub></p>
+Matches `content-type` with `schema`, return resulting `sub-schema`. The most
+  specific matching media type wins
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/mime_type.clj#L47-L51">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.openapi-schema">s-exp.legba.openapi-schema</a>
 
 
+Loading, $ref resolution and validation of OpenAPI 3.1 schemas and of
+  values against their sub-schemas
 
 
 
@@ -640,7 +686,18 @@ Matches `content-type` with `schema`, return resulting `sub-schema`
 ```
 
 Returns json-schema from schema-registry at `schema-uri`/`json-pointer`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L85-L91">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L147-L153">Source</a></sub></p>
+
+## <a name="s-exp.legba.openapi-schema/merge-path-parameters">`merge-path-parameters`</a><a name="s-exp.legba.openapi-schema/merge-path-parameters"></a>
+``` clojure
+
+(merge-path-parameters operation path-parameters)
+```
+
+Adds path item level `path-parameters` to `operation` parameters. Operation
+  level parameters override path item level ones with the same name and
+  location
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L77-L90">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/read-schema">`read-schema`</a><a name="s-exp.legba.openapi-schema/read-schema"></a>
 ``` clojure
@@ -652,7 +709,7 @@ Loads JSON or YAML schema from `schema-uri` and returns
   map (of :openapi-schema, :schema-uri, :schema-registry) that contains all the
   necessary information to perform `validate!` calls later (minus a JSON
   pointer).
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L93-L115">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L181-L188">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/read-schema-str">`read-schema-str`</a><a name="s-exp.legba.openapi-schema/read-schema-str"></a>
 ``` clojure
@@ -669,7 +726,28 @@ Loads a JSON or YAML OpenAPI schema from a raw string `s`.
 
   Returns the same map as [`read-schema`](#s-exp.legba.openapi-schema/read-schema): `{:openapi-schema … :schema-uri …
   :schema-registry …}`.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L117-L150">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L190-L206">Source</a></sub></p>
+
+## <a name="s-exp.legba.openapi-schema/resolve-operation-refs">`resolve-operation-refs`</a><a name="s-exp.legba.openapi-schema/resolve-operation-refs"></a>
+``` clojure
+
+(resolve-operation-refs openapi-schema sub-schema)
+```
+
+Resolves the Reference Objects of an operation `sub-schema`: parameters,
+  requestBody, responses and response headers
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L60-L75">Source</a></sub></p>
+
+## <a name="s-exp.legba.openapi-schema/resolve-ref">`resolve-ref`</a><a name="s-exp.legba.openapi-schema/resolve-ref"></a>
+``` clojure
+
+(resolve-ref openapi-schema node)
+```
+
+Follows local `$ref`s (`#/...`) from `node` to the referenced node within
+  `openapi-schema`. Returns `node` as is when it is not a Reference Object.
+  Throws on non local, unresolvable or circular references.
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L35-L52">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/schema->routes-schema">`schema->routes-schema`</a><a name="s-exp.legba.openapi-schema/schema->routes-schema"></a>
 ``` clojure
@@ -688,26 +766,21 @@ Default reusable `SchemaRegistryConfig` instance.
   This configures the validator to:
   - Enable JSON Schema reference preloading and caching
   - Enable format assertions (per the JSON Schema spec)
-  - Set maximum reference nesting depth to 40
-  - Handle `nullable` fields correctly
+  - Loosely match types (ex: `"1"` as an integer), as parameter values are
+    strings
   - Use `JSON_PATH` for error paths in validation results
 
   This config can be reused for schema load/validation for performance and consistency.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L30-L48">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L92-L110">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/validate">`validate`</a><a name="s-exp.legba.openapi-schema/validate"></a>
 ``` clojure
 
-(validate
- {:as _schema, :keys [schema-uri schema-registry]}
- sub-schema
- val
- &
- {:as _opts, :keys [validation-result], :or {validation-result json-schema/validation-result}})
+(validate {:as _schema, :keys [schema-uri schema-registry]} sub-schema val & {:as opts})
 ```
 
 Validates a `val` against `schema`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L152-L175">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L208-L217">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/validate-schema!">`validate-schema!`</a><a name="s-exp.legba.openapi-schema/validate-schema!"></a>
 ``` clojure
@@ -727,7 +800,7 @@ Validates a user-provided JSON schema against the OpenAPI 3.1 base schema.
 
   This function uses the OpenAPI 3.1 base schema loaded from the local classpath
   to validate the user schema and reports any problems found in a structured way.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L50-L83">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L112-L145">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.overlay">s-exp.legba.overlay</a>
@@ -753,18 +826,14 @@ Apply overlay actions (update/remove) to the given OpenAPI schema string.
   - overlay-string: String, JSON representation of the overlay instructions
 
   Returns the OpenAPI schema with all overlay actions applied as String
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/overlay.clj#L55-L74">Source</a></sub></p>
-
-## <a name="s-exp.legba.overlay/conf">`conf`</a><a name="s-exp.legba.overlay/conf"></a>
-
-
-
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/overlay.clj#L16-L19">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/overlay.clj#L68-L87">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.request">s-exp.legba.request</a>
 
 
+Validation of ring requests parameters and body against an OpenAPI
+  operation
 
 
 
@@ -775,7 +844,15 @@ Apply overlay actions (update/remove) to the given OpenAPI schema string.
 
 
 Matches `param-type` for "cookie"
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L26-L28">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L31-L33">Source</a></sub></p>
+
+## <a name="s-exp.legba.request/header-params-schema">`header-params-schema`</a><a name="s-exp.legba.request/header-params-schema"></a>
+
+
+
+
+Matches `param-type` for "header"
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L35-L37">Source</a></sub></p>
 
 ## <a name="s-exp.legba.request/path-params-schema">`path-params-schema`</a><a name="s-exp.legba.request/path-params-schema"></a>
 
@@ -783,7 +860,7 @@ Matches `param-type` for "cookie"
 
 
 Matches `param-type` for "path"
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L22-L24">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L27-L29">Source</a></sub></p>
 
 ## <a name="s-exp.legba.request/query-params-schema">`query-params-schema`</a><a name="s-exp.legba.request/query-params-schema"></a>
 
@@ -791,7 +868,7 @@ Matches `param-type` for "path"
 
 
 Matches `param-type` for "query"
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L18-L20">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L23-L25">Source</a></sub></p>
 
 ## <a name="s-exp.legba.request/validate">`validate`</a><a name="s-exp.legba.request/validate"></a>
 ``` clojure
@@ -800,7 +877,7 @@ Matches `param-type` for "query"
 ```
 
 Performs validation of RING request map
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L167-L175">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L237-L245">Source</a></sub></p>
 
 ## <a name="s-exp.legba.request/validate-body">`validate-body`</a><a name="s-exp.legba.request/validate-body"></a>
 ``` clojure
@@ -809,7 +886,7 @@ Performs validation of RING request map
 ```
 
 Performs eventual validation of request `:body`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L117-L165">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L168-L235">Source</a></sub></p>
 
 ## <a name="s-exp.legba.request/validate-cookie-params">`validate-cookie-params`</a><a name="s-exp.legba.request/validate-cookie-params"></a>
 ``` clojure
@@ -818,25 +895,25 @@ Performs eventual validation of request `:body`
 ```
 
 Performs eventual validation of "parameters" of type "cookie"
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L56-L80">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L99-L110">Source</a></sub></p>
 
-## <a name="s-exp.legba.request/validate-method-params">`validate-method-params`</a><a name="s-exp.legba.request/validate-method-params"></a>
+## <a name="s-exp.legba.request/validate-header-params">`validate-header-params`</a><a name="s-exp.legba.request/validate-header-params"></a>
 ``` clojure
 
-(validate-method-params request schema sub-schema {:as opts, :keys [path-params-key]})
+(validate-header-params request schema sub-schema opts)
 ```
 
-Performs extensive validation of "path" "parameters"
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L82-L96">Source</a></sub></p>
+Performs eventual validation of "parameters" of type "header"
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L116-L131">Source</a></sub></p>
 
 ## <a name="s-exp.legba.request/validate-path-params">`validate-path-params`</a><a name="s-exp.legba.request/validate-path-params"></a>
 ``` clojure
 
-(validate-path-params request schema {:as _sub-schema, :keys [path-parameters]} {:as opts, :keys [path-params-key]})
+(validate-path-params request schema sub-schema {:as opts, :keys [path-params-key]})
 ```
 
-Performs extensive validation of "path" "parameters"
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L98-L115">Source</a></sub></p>
+Performs eventual validation of "parameters" of type "path"
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L133-L143">Source</a></sub></p>
 
 ## <a name="s-exp.legba.request/validate-query-params">`validate-query-params`</a><a name="s-exp.legba.request/validate-query-params"></a>
 ``` clojure
@@ -845,15 +922,26 @@ Performs extensive validation of "path" "parameters"
 ```
 
 Performs eventual validation of "parameters" of type "query"
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L30-L54">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/request.clj#L87-L97">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.response">s-exp.legba.response</a>
 
 
+Validation of ring responses headers and body against an OpenAPI
+  operation, and JSON encoding of response bodies
 
 
 
+
+## <a name="s-exp.legba.response/encode-body">`encode-body`</a><a name="s-exp.legba.response/encode-body"></a>
+``` clojure
+
+(encode-body {:as response, :keys [body headers]})
+```
+
+Encodes `response` body to a JSON string when its content-type is json
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/response.clj#L96-L101">Source</a></sub></p>
 
 ## <a name="s-exp.legba.response/validate">`validate`</a><a name="s-exp.legba.response/validate"></a>
 ``` clojure
@@ -862,7 +950,7 @@ Performs eventual validation of "parameters" of type "query"
 ```
 
 Performs validation of RING response map
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/response.clj#L71-L76">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/response.clj#L103-L108">Source</a></sub></p>
 
 ## <a name="s-exp.legba.response/validate-response-body">`validate-response-body`</a><a name="s-exp.legba.response/validate-response-body"></a>
 ``` clojure
@@ -871,21 +959,22 @@ Performs validation of RING response map
 ```
 
 Performs eventual validation of response body
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/response.clj#L8-L49">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/response.clj#L26-L65">Source</a></sub></p>
 
 ## <a name="s-exp.legba.response/validate-response-headers">`validate-response-headers`</a><a name="s-exp.legba.response/validate-response-headers"></a>
 ``` clojure
 
-(validate-response-headers {:as response, :keys [status], :or {status 200}} schema sub-schema opts)
+(validate-response-headers {:as response, :keys [status headers], :or {status 200}} schema sub-schema opts)
 ```
 
 Performs validation of response headers
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/response.clj#L51-L69">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/response.clj#L67-L94">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.router">s-exp.legba.router</a>
 
 
+Routing of ring requests to handlers by method and OpenAPI path template
 
 
 
@@ -894,7 +983,7 @@ Performs validation of response headers
 
 
 
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/router.clj#L4-L4">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/router.clj#L5-L5">Source</a></sub></p>
 
 ## <a name="s-exp.legba.router/router">`router`</a><a name="s-exp.legba.router/router"></a>
 ``` clojure
@@ -905,4 +994,4 @@ Performs validation of response headers
 Creates a router that matches by method/path for a given `schema`.
   `extra-routes` can be passed to add non openapi centric routes to the routing
   table
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/router.clj#L6-L12">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/router.clj#L7-L13">Source</a></sub></p>
