@@ -77,8 +77,9 @@
   (when-let [params (cookie-params-schema sub-schema)]
     (validate-params request schema params
                      (fn [request param-name]
-                       (get-in request [:cookies param-name]
-                               :s-exp.legba.request/missing))
+                       (if-let [cookie (get-in request [:cookies (name param-name)])]
+                         (:value cookie)
+                         :s-exp.legba.request/missing))
                      "cookie"
                      opts))
   request)

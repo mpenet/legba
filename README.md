@@ -190,6 +190,10 @@ re-use the parsed content.
 * `ring.middleware.params/wrap-params` is applied to the incoming request as to
 allow path params matching for validation.
 
+* Cookies are parsed with `ring.middleware.cookies/cookies-request` (unless
+`:cookies` is already present on the request) to allow cookie params
+validation.
+
 
 ### Standalone Json-Schema validation
 

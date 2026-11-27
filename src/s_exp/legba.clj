@@ -1,6 +1,7 @@
 (ns s-exp.legba
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
+            [ring.middleware.cookies :as ring-cookies]
             [ring.middleware.params :as ring-params]
             [s-exp.legba.middleware :as m]
             [s-exp.legba.openapi-schema :as schema]
@@ -70,7 +71,9 @@
                          coords
                          (fn validation-middleware [handler]
                            (let [h (m/wrap-validation handler schema method path opts)]
-                             (vary-meta (ring-params/wrap-params h)
+                             (vary-meta (ring-params/wrap-params
+                                         (fn [request]
+                                           (h (ring-cookies/cookies-request request))))
                                         merge (meta h)))))))
 
             {}

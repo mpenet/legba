@@ -669,3 +669,20 @@
            (call {"x-request-id" "nope"})))
     (is (= [400 "#/http-problem-types/request-invalid-header-parameters"]
            (call {"x-request-id" item-id "x-count" "x"})))))
+
+(deftest cookie-params-test
+  (let [seen (atom nil)
+        h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})
+                              [:get "/headers"] (fn [_] {:status 200})
+                              [:get "/cookies"] (fn [request] (reset! seen request) {:status 200})}
+                             "classpath://schema/oas/3.1/params.json")
+        call (fn [request]
+               (let [{:keys [status body]} (read-body-as-edn
+                                            (h (merge {:request-method :get :uri "/cookies"} request)))]
+                 [status (get body "type")]))]
+    (is (= [200 nil] (call {:headers {"cookie" "session=abcd"}})))
+    (is (= {"session" {:value "abcd"}} (:cookies @seen)) "handler receives parsed cookies")
+    (is (= [200 nil] (call {:cookies {"session" {:value "abcd"}}})) "already parsed cookies")
+    (is (= [400 "#/http-problem-types/request-missing-cookie-parameter"] (call {})))
+    (is (= [400 "#/http-problem-types/request-invalid-cookie-parameters"]
+           (call {:headers {"cookie" "session=ab"}})))))
