@@ -42,3 +42,47 @@
           out-map (json/read-value out-json)]
       (is (= "Overlayed Title" (get-in out-map ["info" "title"])))
       (is (nil? (get-in out-map ["paths" "/item" "get" "x-private"]))))))
+
+(def base-schema-with-tags
+  (json/write-value-as-string
+   {"openapi" "3.1.0"
+    "info" {"title" "Test API" "version" "1.0.0" "contact" {"email" "a@b.c"}}
+    "tags" [{"name" "a"}]
+    "paths" {}}))
+
+(defn- apply-actions
+  [schema actions]
+  (json/read-value (overlay/apply schema (json/write-value-as-string {"actions" actions}))))
+
+(deftest apply-overlay-update-merge-test
+  (testing "update is merged into target objects"
+    (is (= {"title" "Test API"
+            "version" "1.0.0"
+            "x-a" 1
+            "contact" {"email" "a@b.c" "name" "n"}}
+           (get (apply-actions base-schema-with-tags
+                               [{"target" "$.info"
+                                 "update" {"x-a" 1 "contact" {"name" "n"}}}])
+                "info")))))
+
+(deftest apply-overlay-update-append-test
+  (testing "update is appended to target arrays"
+    (is (= [{"name" "a"} {"name" "b"}]
+           (get (apply-actions base-schema-with-tags
+                               [{"target" "$.tags" "update" {"name" "b"}}])
+                "tags")))))
+
+(deftest apply-overlay-remove-ignores-update-test
+  (testing "update has no impact when remove is true"
+    (is (nil? (get-in (apply-actions base-schema-with-tags
+                                     [{"target" "$.info.contact"
+                                       "remove" true
+                                       "update" {"name" "n"}}])
+                      ["info" "contact"])))))
+
+(deftest apply-overlay-missing-target-test
+  (testing "actions with targets matching nothing are no-ops"
+    (is (= (json/read-value base-schema-with-tags)
+           (apply-actions base-schema-with-tags
+                          [{"target" "$.nope" "update" {"x" 1}}
+                           {"target" "$.nope" "remove" true}])))))

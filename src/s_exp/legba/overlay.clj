@@ -4,21 +4,27 @@
 https://spec.openapis.org/overlay/latest.html  "
   (:require [jsonista.core :as json])
   (:refer-clojure :exclude [update apply])
-  (:import (com.jayway.jsonpath Configuration
-                                DocumentContext
+  (:import (com.jayway.jsonpath DocumentContext
                                 JsonPath
-                                Option
+                                MapFunction
                                 PathNotFoundException
-                                Predicate)))
+                                Predicate)
+           (java.util ArrayList LinkedHashMap List Map)))
 
 (set! *warn-on-reflection* true)
 
-(def ^Configuration conf
-  (doto (Configuration/defaultConfiguration)
-    (.addOptions (into-array Option [Option/DEFAULT_PATH_LEAF_TO_NULL
-                                     Option/SUPPRESS_EXCEPTIONS]))))
-
 (def ^:private preds (into-array Predicate []))
+
+(defn- deep-merge
+  "Merges `update` into `target`: objects are merged recursively, any other
+  value is replaced by `update`"
+  [target update]
+  (if (and (instance? Map target) (instance? Map update))
+    (let [m (LinkedHashMap. ^Map target)]
+      (doseq [[k v] update]
+        (.put m k (deep-merge (.get m k) v)))
+      m)
+    update))
 
 (defn- apply-update
   "Apply an update to the OpenAPI schema at the given target path.
@@ -26,12 +32,19 @@ https://spec.openapis.org/overlay/latest.html  "
   Parameters:
   - openapi: The OpenAPI schema data structure (map)
   - target: JSONPath expression indicating where the update applies
-  - update: The value to set at the target path
+  - update: The value to merge into target objects, append to target arrays or
+  replace other target values with
 
   Returns the updated OpenAPI schema."
   [^DocumentContext openapi ^String target update]
   (try
-    (.set openapi (JsonPath/compile target preds) update)
+    (.map openapi
+          (JsonPath/compile target preds)
+          (reify MapFunction
+            (map [_ current _configuration]
+              (if (instance? List current)
+                (doto (ArrayList. ^List current) (.add update))
+                (deep-merge current update)))))
     (catch PathNotFoundException _e
       openapi)))
 
@@ -65,10 +78,10 @@ https://spec.openapis.org/overlay/latest.html  "
         openapi (JsonPath/parse openapi-string)]
     (.jsonString ^DocumentContext
      (reduce (fn [openapi {:as _action :strs [target remove update]}]
-               (cond-> openapi
-                 update
-                 (apply-update target update)
-                 remove
-                 (apply-remove target remove)))
+               ;; update has no impact when remove is true
+               (cond
+                 remove (apply-remove openapi target remove)
+                 update (apply-update openapi target update)
+                 :else openapi))
              openapi
              (get overlay "actions")))))
