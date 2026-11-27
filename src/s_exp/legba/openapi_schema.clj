@@ -42,8 +42,14 @@
     (if-let [ref (when (map? node) (get node "$ref"))]
       (let [target (when (and (str/starts-with? ref "#")
                               (not (contains? seen ref)))
-                     (json-pointer/query openapi-schema
-                                         (decode-fragment (subs ref 1))))]
+                     (try
+                       (json-pointer/query openapi-schema
+                                           (decode-fragment (subs ref 1)))
+                       ;; malformed fragment, out of bounds index or key
+                       ;; into a non container
+                       (catch IllegalArgumentException _ nil)
+                       (catch IndexOutOfBoundsException _ nil)
+                       (catch IllegalStateException _ nil)))]
         (when-not target
           (ex/ex-incorrect! (format "Cannot resolve $ref %s" ref)
                             {:ref ref

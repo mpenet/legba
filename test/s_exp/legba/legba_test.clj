@@ -936,3 +936,12 @@
   (is (json/multipart-content-type? "multipart/form-data ; boundary=x"))
   (is (json/form-urlencoded-content-type? "application/x-www-form-urlencoded ; charset=utf-8"))
   (is (not (json/multipart-content-type? "multipart/form-datax"))))
+
+(deftest resolve-ref-errors-test
+  (let [doc (jp/annotate-tree {"components" {"list" [{"name" "a"}] "s" "x"}})]
+    (doseq [ref ["#/components/list/9"
+                 "#/components/s/x"
+                 "#/components/%zz"]]
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Cannot resolve \$ref"
+                            (oas/resolve-ref doc {"$ref" ref}))
+          ref))))
