@@ -721,7 +721,7 @@
                         {})
         {:keys [status body]} (read-body-as-edn (h {:request-method :get :uri "/headers-test"}))]
     (is (= 500 status) "headers are matched regardless of case")
-    (is (= "Invalid Response Header: X-Optional-Header:42" (get body "title")))))
+    (is (= "Invalid Response Header: X-Optional-Header" (get body "title")))))
 
 (deftest path-level-params-test
   (let [h (test-routing-handler {[:get "/search"] (fn [_] {:status 200})

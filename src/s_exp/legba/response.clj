@@ -105,9 +105,7 @@
           (when-let [errors (schema/validate schema (get header-schema "schema")
                                              (json/clj->json-node header-val)
                                              opts)]
-            (throw (ex-info (format "Invalid Response Header: %s:%s"
-                                    header-name
-                                    header-val)
+            (throw (ex-info (format "Invalid Response Header: %s" header-name)
                             {:type :s-exp.legba.response/invalid-header
                              :schema headers-schema
                              :errors errors
