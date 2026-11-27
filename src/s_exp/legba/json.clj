@@ -148,6 +148,11 @@
   (when json-str
     (.readTree ^ObjectMapper json-mapper-default json-str)))
 
+(defn bytes->json-node
+  "Takes JSON bytes and returns a Jackson JsonNode"
+  [^bytes json-bytes]
+  (.readTree ^ObjectMapper json-mapper-default json-bytes))
+
 (defn json-node->str
   "Takes a Jackson JsonNode and returns an equivalent String value"
   [^JsonNode json-node]

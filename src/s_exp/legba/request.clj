@@ -306,12 +306,20 @@
   [request schema sub-schema opts]
   (run-validator (path-params-validator schema sub-schema opts) request))
 
+(defn- body-bytes
+  "Returns request `body` content as a byte array"
+  ^bytes [body]
+  (cond
+    (instance? InputStream body) (.readAllBytes ^InputStream body)
+    (string? body) (.getBytes ^String body "UTF-8")
+    :else (.getBytes ^String (slurp body) "UTF-8")))
+
 (defn- read-json-body
-  "Parses json request `body-str` into a JsonNode, throws an invalid-body error
-  if it is not valid json"
-  [^String body-str body-schema]
+  "Parses json request `body` bytes into a JsonNode, throws an invalid-body
+  error if it is not valid json"
+  [^bytes body body-schema]
   (try
-    (json/str->json-node body-str)
+    (json/bytes->json-node body)
     (catch JsonProcessingException e
       (throw (ex-info "Invalid Request Body"
                       {:type :s-exp.legba.request/invalid-body
@@ -409,9 +417,9 @@
             ;; Other content types are not validated and the body is left untouched.
             (let [body-schema (get media-type-object "schema")
                   json-body (json/json-content-type? content-type)
-                  body-str (when json-body (slurp body))
+                  json-bytes (when json-body (body-bytes body))
                   body (cond
-                         json-body (read-json-body body-str body-schema)
+                         json-body (read-json-body json-bytes body-schema)
                          multipart-body (multipart-params->json-node (:multipart-params request))
                          form-body (json/clj->json-node (:form-params request))
                          :else body)]
@@ -428,7 +436,7 @@
                 json-body
                 (assoc :body (if (:read-request-json-body opts)
                                (json/json-node->clj body opts)
-                               (ByteArrayInputStream. (.getBytes ^String body-str "UTF-8"))))))
+                               (ByteArrayInputStream. ^bytes json-bytes)))))
             (throw (ex-info "Invalid content type for request"
                             {:type :s-exp.legba.request/invalid-content-type
                              :errors [{:pointer (-> req-body-schema meta :json-pointer)
