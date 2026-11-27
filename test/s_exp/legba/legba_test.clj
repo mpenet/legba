@@ -287,7 +287,12 @@
             (json/str->json-node "{\"a\":1,\"b\":[true,[null,1.0]]}")
             {:key-fn identity})))
 
-    (is (= d (json/json-node->clj (json/clj->json-node {:a 1 :b [true [nil 1.0]]}))))))
+    (is (= d (json/json-node->clj (json/clj->json-node {:a 1 :b [true [nil 1.0]]}))))
+
+    ;; numbers beyond long/double precision
+    (is (= 18446744073709551615N
+           (json/json-node->clj (json/str->json-node "18446744073709551615"))))
+    (is (= 1.5M (json/json-node->clj (json/clj->json-node 1.5M))))))
 
 (deftest json-content-type-test
   (is (json/json-content-type? "application/json"))

@@ -13,6 +13,8 @@
                                         MissingNode
                                         LongNode
                                         IntNode
+                                        BigIntegerNode
+                                        DecimalNode
                                         DoubleNode
                                         FloatNode
                                         BooleanNode
@@ -100,9 +102,17 @@
   (-json-node->clj [node _opts]
     (.asLong node))
 
+  BigIntegerNode
+  (-json-node->clj [node _opts]
+    (bigint (.bigIntegerValue node)))
+
   DoubleNode
   (-json-node->clj [node _opts]
     (.asDouble node))
+
+  DecimalNode
+  (-json-node->clj [node _opts]
+    (.decimalValue node))
 
   FloatNode
   (-json-node->clj [node _opts]
