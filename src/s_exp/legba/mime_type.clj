@@ -1,4 +1,6 @@
 (ns s-exp.legba.mime-type
+  "Matching of content-types against OpenAPI \"content\" media type keys,
+  including wildcards"
   (:require [clojure.string :as str]))
 
 (defn- parse-mime-type

@@ -1,4 +1,6 @@
 (ns s-exp.legba
+  "Builds ring handlers and middlewares validating requests and responses
+  against an OpenAPI 3.1 schema, routing requests to the matching handler"
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
             [ring.middleware.cookies :as ring-cookies]

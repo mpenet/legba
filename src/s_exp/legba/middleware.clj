@@ -1,4 +1,6 @@
 (ns s-exp.legba.middleware
+  "Ring middlewares performing OpenAPI validation of a single operation and
+  turning validation errors into rfc9457 problem responses"
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
             [jsonista.core :as json]

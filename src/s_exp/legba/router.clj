@@ -1,4 +1,5 @@
 (ns s-exp.legba.router
+  "Routing of ring requests to handlers by method and OpenAPI path template"
   (:require [s-exp.appia :as appia]))
 
 (def match appia/match)

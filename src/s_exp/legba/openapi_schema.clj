@@ -1,4 +1,6 @@
 (ns s-exp.legba.openapi-schema
+  "Loading, $ref resolution and validation of OpenAPI 3.1 schemas and of
+  values against their sub-schemas"
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
             [s-exp.legba.json :as json]

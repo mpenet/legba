@@ -1,4 +1,6 @@
 (ns s-exp.legba.request
+  "Validation of ring requests parameters and body against an OpenAPI
+  operation"
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
             [s-exp.legba.json :as json]
