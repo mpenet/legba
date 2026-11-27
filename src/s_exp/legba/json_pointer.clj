@@ -31,7 +31,7 @@
     (case pointer
       "" []
       (throw (ex-info "Invalid JSON Pointer: must start with '/' or be empty"
-                      {:type :com.s-exp.legba.json-pointer/invalid-pointer
+                      {:type :s-exp.legba.json-pointer/invalid-pointer
                        :val pointer})))))
 
 (defn query

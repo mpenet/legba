@@ -787,3 +787,8 @@
   (is (= ["a" ""] (vec (jp/parse-json-pointer "/a/"))))
   (is (= ["" ""] (vec (jp/parse-json-pointer "//"))))
   (is (= 1 (jp/query {"a" {"" 1}} "/a/"))))
+
+(deftest json-pointer-invalid-test
+  (is (= :s-exp.legba.json-pointer/invalid-pointer
+         (try (jp/parse-json-pointer "nope")
+              (catch clojure.lang.ExceptionInfo e (:type (ex-data e)))))))
