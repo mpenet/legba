@@ -27,7 +27,7 @@
   [pointer]
   (if (str/starts-with? pointer "/")
     (eduction (map decode-token)
-              (str/split (subs pointer 1) #"/"))
+              (str/split (subs pointer 1) #"/" -1))
     (case pointer
       "" []
       (throw (ex-info "Invalid JSON Pointer: must start with '/' or be empty"

@@ -782,3 +782,8 @@
                             :uri "/notes"
                             :body (input-stream "")})))
         "optional body with empty stream is accepted")))
+
+(deftest json-pointer-empty-tokens-test
+  (is (= ["a" ""] (vec (jp/parse-json-pointer "/a/"))))
+  (is (= ["" ""] (vec (jp/parse-json-pointer "//"))))
+  (is (= 1 (jp/query {"a" {"" 1}} "/a/"))))
