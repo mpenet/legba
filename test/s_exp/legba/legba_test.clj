@@ -582,3 +582,18 @@
                                   :body (input-stream "{\"a\":\"é\"}")}))))
     (is (= "{\"a\":\"é\"}" (slurp (:body @seen)))
         "handler can read the original body")))
+
+(deftest form-urlencoded-request-body-test
+  (let [{:keys [seen handler]} (bodies-handler)
+        post (fn [body]
+               (read-body-as-edn
+                (handler {:request-method :post
+                          :uri "/form"
+                          :headers {"content-type" "application/x-www-form-urlencoded"}
+                          :body (input-stream body)})))]
+    (is (= 204 (:status (post "a=1"))))
+    (is (= {"a" "1"} (:form-params @seen)))
+    (is (= "#/http-problem-types/request-invalid-body"
+           (get-in (post "a=x") [:body "type"])))
+    (is (= "#/http-problem-types/request-invalid-body"
+           (get-in (post "b=1") [:body "type"])))))

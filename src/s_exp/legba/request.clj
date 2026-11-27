@@ -138,6 +138,7 @@
       (let [required (get req-body-schema "required")
             content-type (get headers "content-type")
             multipart-body (some-> content-type json/multipart-content-type?)
+            form-body (some-> content-type json/form-urlencoded-content-type?)
             ;; for multipart, body lives in :multipart-params; for others check :body
             body-present (if multipart-body
                            (some? (:multipart-params request))
@@ -155,16 +156,18 @@
             ;; we must ensure we don't force double parsing of the input json, if
             ;; content-type is json we load into jsonnode and pass it along to
             ;; validator and then later turn that jsonnode into a clj thing.
-            ;; For multipart/form-data, Ring parses fields into :multipart-params,
-            ;; so we convert that map to a JsonNode for schema validation.
+            ;; For multipart/form-data and application/x-www-form-urlencoded,
+            ;; Ring parses fields into :multipart-params/:form-params, so we
+            ;; convert that map to a JsonNode for schema validation.
             ;; Other content types are not validated and the body is left untouched.
             (let [json-body (json/json-content-type? content-type)
                   body-str (when json-body (slurp body))
                   body (cond
                          json-body (read-json-body body-str body-schema)
                          multipart-body (json/clj->json-node (:multipart-params request))
+                         form-body (json/clj->json-node (:form-params request))
                          :else body)]
-              (when-let [errors (when (or json-body multipart-body)
+              (when-let [errors (when (or json-body multipart-body form-body)
                                   (schema/validate schema
                                                    body-schema
                                                    body

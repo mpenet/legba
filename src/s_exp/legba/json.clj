@@ -172,6 +172,12 @@
       (.readTree yaml-str)
       (->> (.writeValueAsString ^ObjectMapper json-mapper-default))))
 
+(defn form-urlencoded-content-type?
+  "Returns true if `content-type` is `application/x-www-form-urlencoded`"
+  [content-type]
+  (re-find #"(?i)application/x-www-form-urlencoded(?:;|$)"
+           content-type))
+
 (defn multipart-content-type?
   "Returns true if `content-type` is `multipart/form-data`"
   [content-type]
