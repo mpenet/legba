@@ -26,7 +26,8 @@
   [routes coords]
   (when-let [missing-routes (seq (remove #(contains? routes %) coords))]
     (ex/ex-incorrect! (format "Missing handlers for %s"
-                              (str/join ", " (map pr-str missing-routes))))))
+                              (str/join ", " (map (fn [[method path]] [path method])
+                                                  missing-routes))))))
 
 (defn ensure-route-coverage!
   "Checks that a map of openapi-handlers covers all paths defined by the schema"

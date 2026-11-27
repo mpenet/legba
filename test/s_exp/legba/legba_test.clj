@@ -810,7 +810,7 @@
 (deftest route-coverage-test
   (let [schema "classpath://schema/oas/3.1/refs.json"]
     (is (thrown-with-msg? clojure.lang.ExceptionInfo
-                          #"Missing handlers for \[:post \"/things/\{thingId\}\"\]"
+                          #"Missing handlers for \[\"/things/\{thingId\}\" :post\]"
                           (l/routing-handler {} schema)))
     (is (fn? (l/routing-handler {[:post "/things/{thingId}"] (fn [_] {:status 200})} schema)))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo
