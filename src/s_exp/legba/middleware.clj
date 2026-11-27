@@ -25,13 +25,10 @@
                         openapi-schema
                         (get path-schema (name method)))
                        (schema/merge-path-parameters path-parameters))
-        _ (request/ensure-params-supported! openapi-schema sub-schema)]
+        _ (request/ensure-params-supported! openapi-schema sub-schema)
+        validate-request (request/validator schema sub-schema opts)]
     (-> (fn [request]
-          (let [request (request/validate
-                         request
-                         schema
-                         sub-schema
-                         opts)
+          (let [request (validate-request request)
                 request (cond-> request
                           include-schema
                           (assoc :s-exp.legba/schema sub-schema))

@@ -204,72 +204,107 @@
                            :schema params
                            :errors errors})))))))
 
+(defn- params-validator
+  "Returns a fn validating `params` of a request and returning it, see
+  `validate-params`, or nil when there are no `params`"
+  [schema params param-val in opts]
+  (when params
+    (fn [request]
+      (validate-params request schema params param-val in opts)
+      request)))
+
+(defn- run-validator
+  "Returns `request` validated by `validator`, if any"
+  [validator request]
+  (if validator
+    (validator request)
+    request))
+
+(defn- query-params-validator
+  [schema sub-schema {:as opts :keys [query-string-params-key]}]
+  (let [params (query-params-schema sub-schema)
+        ;; param-name -> schema properties, of object params
+        object-params (into {}
+                            (keep (fn [[param-name param]]
+                                    (let [value-schema (some->> (first (param-value-schema param))
+                                                                (resolve-value-schema (:openapi-schema schema)))]
+                                      (when (and (of-type? value-schema "object")
+                                                 (not (contains? param "content")))
+                                        [param-name (get value-schema "properties")]))))
+                            params)]
+    (params-validator schema
+                      params
+                      (fn [request param-name param]
+                        (let [query-params (get request query-string-params-key)]
+                          (if (contains? object-params param-name)
+                            (or (object-query-param-value query-params
+                                                          param-name
+                                                          param
+                                                          (get object-params param-name))
+                                :s-exp.legba.request/missing)
+                            (get query-params param-name :s-exp.legba.request/missing))))
+                      "query"
+                      opts)))
+
 (defn validate-query-params
   "Performs eventual validation of \"parameters\" of type \"query\""
-  [request schema sub-schema {:as opts :keys [query-string-params-key]}]
-  (when-let [params (query-params-schema sub-schema)]
-    (validate-params request schema params
-                     (fn [request param-name param]
-                       (let [query-params (get request query-string-params-key)
-                             value-schema (some->> (first (param-value-schema param))
-                                                   (resolve-value-schema (:openapi-schema schema)))]
-                         (if (and (of-type? value-schema "object")
-                                  (not (contains? param "content")))
-                           (or (object-query-param-value query-params
-                                                         param-name
-                                                         param
-                                                         (get value-schema "properties"))
-                               :s-exp.legba.request/missing)
-                           (get query-params param-name :s-exp.legba.request/missing))))
-                     "query"
-                     opts))
-  request)
+  [request schema sub-schema opts]
+  (run-validator (query-params-validator schema sub-schema opts) request))
+
+(defn- cookie-params-validator
+  [schema sub-schema opts]
+  (params-validator schema
+                    (cookie-params-schema sub-schema)
+                    (fn [request param-name _param]
+                      (if-let [cookie (get-in request [:cookies param-name])]
+                        (:value cookie)
+                        :s-exp.legba.request/missing))
+                    "cookie"
+                    opts))
 
 (defn validate-cookie-params
   "Performs eventual validation of \"parameters\" of type \"cookie\""
   [request schema sub-schema opts]
-  (when-let [params (cookie-params-schema sub-schema)]
-    (validate-params request schema params
-                     (fn [request param-name _param]
-                       (if-let [cookie (get-in request [:cookies param-name])]
-                         (:value cookie)
-                         :s-exp.legba.request/missing))
-                     "cookie"
-                     opts))
-  request)
+  (run-validator (cookie-params-validator schema sub-schema opts) request))
 
 (def ^:private ignored-header-params
   "Header parameters the OpenAPI spec says must be ignored"
   #{"accept" "content-type" "authorization"})
 
-(defn validate-header-params
-  "Performs eventual validation of \"parameters\" of type \"header\""
-  [request schema sub-schema opts]
-  (when-let [params (some->> (header-params-schema sub-schema)
+(defn- header-params-validator
+  [schema sub-schema opts]
+  (params-validator schema
+                    (some->> (header-params-schema sub-schema)
                              (remove (fn [[param-name _]]
                                        (contains? ignored-header-params
                                                   (str/lower-case param-name))))
                              (into {})
-                             not-empty)]
-    (validate-params request schema params
-                     (fn [request param-name _param]
-                       (get-in request [:headers (str/lower-case param-name)]
-                               :s-exp.legba.request/missing))
-                     "header"
-                     opts))
-  request)
+                             not-empty)
+                    (fn [request param-name _param]
+                      (get-in request [:headers (str/lower-case param-name)]
+                              :s-exp.legba.request/missing))
+                    "header"
+                    opts))
+
+(defn validate-header-params
+  "Performs eventual validation of \"parameters\" of type \"header\""
+  [request schema sub-schema opts]
+  (run-validator (header-params-validator schema sub-schema opts) request))
+
+(defn- path-params-validator
+  [schema sub-schema {:as opts :keys [path-params-key]}]
+  (params-validator schema
+                    (path-params-schema sub-schema)
+                    (fn [request param-name _param]
+                      (get-in request [path-params-key (keyword param-name)]
+                              :s-exp.legba.request/missing))
+                    "path"
+                    opts))
 
 (defn validate-path-params
   "Performs eventual validation of \"parameters\" of type \"path\""
-  [request schema sub-schema {:as opts :keys [path-params-key]}]
-  (when-let [params (path-params-schema sub-schema)]
-    (validate-params request schema params
-                     (fn [request param-name _param]
-                       (get-in request [path-params-key (keyword param-name)]
-                               :s-exp.legba.request/missing))
-                     "path"
-                     opts))
-  request)
+  [request schema sub-schema opts]
+  (run-validator (path-params-validator schema sub-schema opts) request))
 
 (defn- read-json-body
   "Parses json request `body-str` into a JsonNode, throws an invalid-body error
@@ -400,15 +435,27 @@
                                        :detail "No matching content-type"}]
                              :schema req-body-schema}))))))))
 
+(defn validator
+  "Returns a fn validating ring requests against operation `sub-schema`,
+  returning the validated request. Parameters are looked up once, when creating
+  the validator"
+  [schema sub-schema opts]
+  (let [params-validators (into []
+                                (keep identity)
+                                [(path-params-validator schema sub-schema opts)
+                                 (query-params-validator schema sub-schema opts)
+                                 (header-params-validator schema sub-schema opts)
+                                 (cookie-params-validator schema sub-schema opts)])]
+    (fn [request]
+      (-> (reduce (fn [request validate] (validate request))
+                  request
+                  params-validators)
+          (validate-body schema sub-schema opts)))))
+
 (defn validate
   "Performs validation of RING request map"
   [request schema sub-schema opts]
-  (-> request
-      (validate-path-params schema sub-schema opts)
-      (validate-query-params schema sub-schema opts)
-      (validate-header-params schema sub-schema opts)
-      (validate-cookie-params schema sub-schema opts)
-      (validate-body schema sub-schema opts)))
+  ((validator schema sub-schema opts) request))
 
 ;; Derive our own sub-types, the error middleware will catch on
 ;; `:s-exp.legba/invalid` and we later dispath on error response multimethod,
