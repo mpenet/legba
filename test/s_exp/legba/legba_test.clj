@@ -994,3 +994,30 @@
     (is (= [200 nil] (call "R=1&pt=x,1,y,2")) "form object with explode false")
     (is (= invalid (call "R=1&pt=x,a")))
     (is (= invalid (call "R=1&pt=x")) "odd number of key/values")))
+
+(deftest unsupported-params-test
+  (let [spec (fn [param]
+               (jsonista/write-value-as-string
+                {"openapi" "3.1.0"
+                 "info" {"title" "t" "version" "1"}
+                 "paths" {"/x/{p}" {"get" {"parameters" [{"name" "p" "in" "path" "required" true
+                                                          "schema" {"type" "string"}}
+                                                         param]
+                                           "responses" {"200" {"description" "ok"}}}}}}))
+        build (fn [param]
+                (l/routing-handler {[:get "/x/{p}"] (fn [_] {:status 200})}
+                                   (spec param)
+                                   {:schema-src-type :string}))
+        object {"type" "object" "properties" {"a" {"type" "string"}}}]
+    (doseq [param [{"name" "p" "in" "path" "required" true "style" "label" "schema" {"type" "string"}}
+                   {"name" "p" "in" "path" "required" true "style" "matrix" "schema" {"type" "string"}}
+                   {"name" "q" "in" "query" "style" "deepObject" "schema" {"type" "string"}}
+                   {"name" "q" "in" "query" "style" "pipeDelimited" "schema" object}
+                   {"name" "h" "in" "header" "schema" object}
+                   {"name" "q" "in" "query" "schema" {"type" "object"}}]]
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Unsupported parameter"
+                            (build param))
+          (pr-str param)))
+    (is (fn? (build {"name" "q" "in" "query" "style" "deepObject" "schema" object})))
+    (is (fn? (build {"name" "q" "in" "query" "explode" false "schema" {"type" "object"}}))
+        "non exploded free-form objects are supported")))

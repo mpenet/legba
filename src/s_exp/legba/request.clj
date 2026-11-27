@@ -57,6 +57,17 @@
         [nil (.getOriginalMessage e)]))
     [(json/clj->json-node (or v "")) nil]))
 
+(defn- param-style
+  "Returns serialization style of parameter `param`, defaulting as per its
+  location"
+  [{:as param :strs [in]}]
+  (get param "style" (if (#{"query" "cookie"} in) "form" "simple")))
+
+(defn- param-explode
+  "Returns explode property of parameter `param`, defaulting as per its style"
+  [param]
+  (get param "explode" (= "form" (param-style param))))
+
 (defn- resolve-value-schema
   "Returns `value-schema`, following a local top level $ref"
   [openapi-schema value-schema]
@@ -79,8 +90,8 @@
   schema `properties`, deepObject of `name[property]` query params and non
   exploded ones of comma separated property/value pairs"
   [query-params param-name param properties]
-  (let [style (get param "style" "form")
-        explode (get param "explode" (= "form" style))]
+  (let [style (param-style param)
+        explode (param-explode param)]
     (cond
       (= "deepObject" style)
       (let [prefix (str param-name "[")]
@@ -104,11 +115,11 @@
             v))))))
 
 (defn- array-param-value
-  "Returns value `v` of array parameter `param` located `in` as a vector,
-  splitting values as per the parameter style and explode properties"
-  [v param in]
-  (let [style (get param "style" (if (#{"query" "cookie"} in) "form" "simple"))
-        explode (get param "explode" (= "form" style))
+  "Returns value `v` of array parameter `param` as a vector, splitting values
+  as per the parameter style and explode properties"
+  [v param]
+  (let [style (param-style param)
+        explode (param-explode param)
         delimiter (case style
                     "spaceDelimited" #" "
                     "pipeDelimited" #"\|"
@@ -117,6 +128,46 @@
     (if (or (= "simple" style) (not explode))
       (into [] (mapcat #(str/split % delimiter)) vs)
       (vec vs))))
+
+(defn- param-support-error
+  "Returns why parameter `param` serialization cannot be validated, or nil if it
+  can"
+  [openapi-schema {:as param :strs [in]}]
+  (let [[value-schema media-type] (param-value-schema param)
+        value-schema (resolve-value-schema openapi-schema value-schema)
+        object (and (nil? media-type) (of-type? value-schema "object"))
+        style (param-style param)]
+    (cond
+      (#{"label" "matrix"} style)
+      (format "style %s is not supported" style)
+
+      (and (= "deepObject" style) (not (and object (= "query" in))))
+      "deepObject style is only supported for object query parameters"
+
+      (and object (#{"spaceDelimited" "pipeDelimited"} style))
+      (format "style %s is not supported for objects" style)
+
+      (and object (not= "query" in))
+      "object parameters are only supported in query"
+
+      (and object
+           (= "form" style)
+           (param-explode param)
+           (empty? (get value-schema "properties")))
+      "exploded form object parameters need declared properties")))
+
+(defn ensure-params-supported!
+  "Throws if a parameter of operation `sub-schema` uses a serialization that
+  cannot be validated"
+  [openapi-schema sub-schema]
+  (doseq [param (get sub-schema "parameters")
+          :let [error (param-support-error openapi-schema param)]
+          :when error]
+    (ex/ex-incorrect! (format "Unsupported parameter %s in %s: %s"
+                              (get param "name")
+                              (get param "in")
+                              error)
+                      {:pointer (:json-pointer (meta param))})))
 
 (defn- validate-params
   "Validates `params`, a map of parameter name -> parameter object, against
@@ -140,7 +191,7 @@
                      (nil? media-type)
                      (-> (resolve-value-schema (:openapi-schema schema) value-schema)
                          (of-type? "array")))
-                (array-param-value param-schema in))
+                (array-param-value param-schema))
             [node parse-error] (param-json-node v media-type)]
         (when-let [errors (cond
                             parse-error

@@ -198,6 +198,12 @@ allow path params matching for validation.
 `:cookies` is already present on the request) to allow cookie params
 validation.
 
+* Parameters serialization styles supported are `simple` (path and header),
+`form` (query and cookie), `spaceDelimited` and `pipeDelimited` (query arrays)
+and `deepObject` (query objects). Object parameters are only supported in query,
+exploded `form` ones need declared `properties`. Parameters using other
+serializations are rejected when creating handlers.
+
 * Multipart requests to operations accepting multipart bodies are parsed with
 `ring.middleware.multipart-params/multipart-params-request` (unless
 `:multipart-params` is already present on the request, ex: parsed by your own

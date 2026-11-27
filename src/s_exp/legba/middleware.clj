@@ -24,7 +24,8 @@
         sub-schema (-> (schema/resolve-operation-refs
                         openapi-schema
                         (get path-schema (name method)))
-                       (schema/merge-path-parameters path-parameters))]
+                       (schema/merge-path-parameters path-parameters))
+        _ (request/ensure-params-supported! openapi-schema sub-schema)]
     (-> (fn [request]
           (let [request (request/validate
                          request
