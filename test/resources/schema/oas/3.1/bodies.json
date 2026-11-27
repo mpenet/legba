@@ -62,6 +62,9 @@
         "responses": {"204": {"description": "ok"}}
       }
     },
+    "/nobody": {
+      "post": {"responses": {"204": {"description": "ok"}}}
+    },
     "/health": {
       "get": {
         "responses": {"200": {"description": "ok", "content": {"text/plain": {"schema": {"type": "string", "maxLength": 3}}}}}

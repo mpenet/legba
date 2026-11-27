@@ -214,6 +214,23 @@
       (.unread in b)
       in)))
 
+(defn- parse-multipart-params
+  "Parses `request` multipart params when it is a multipart request with a body
+  whose params are not parsed already. Throws an invalid-body error if the body
+  cannot be parsed"
+  [request]
+  (if (and (some? (:body request))
+           (not (contains? request :multipart-params))
+           (some-> (get-in request [:headers "content-type"])
+                   json/multipart-content-type?))
+    (try
+      (ring-multipart/multipart-params-request request)
+      (catch FileUploadException e
+        (throw (ex-info "Invalid Request Body"
+                        {:type :s-exp.legba.request/invalid-body
+                         :errors [{:detail (ex-message e)}]}))))
+    request))
+
 (defn validate-body
   "Performs eventual validation of request `:body`"
   [{:as request :keys [body headers]} schema sub-schema opts]
@@ -224,6 +241,11 @@
             content-type (get headers "content-type")
             multipart-body (some-> content-type json/multipart-content-type?)
             form-body (some-> content-type json/form-urlencoded-content-type?)
+            ;; multipart bodies are only parsed for operations accepting them
+            request (cond-> request
+                      (and multipart-body
+                           (mime-type/match-media-type req-body-schema content-type))
+                      parse-multipart-params)
             ;; servers pass empty streams for requests without body, so body
             ;; streams are peeked to tell if there is a body
             request (cond-> request
@@ -282,23 +304,6 @@
                              :errors [{:pointer (-> req-body-schema meta :json-pointer)
                                        :detail "No matching content-type"}]
                              :schema req-body-schema}))))))))
-
-(defn parse-multipart-params
-  "Parses `request` multipart params when it is a multipart request with a body
-  whose params are not parsed already. Throws an invalid-body error if the body
-  cannot be parsed"
-  [request]
-  (if (and (some? (:body request))
-           (not (contains? request :multipart-params))
-           (some-> (get-in request [:headers "content-type"])
-                   json/multipart-content-type?))
-    (try
-      (ring-multipart/multipart-params-request request)
-      (catch FileUploadException e
-        (throw (ex-info "Invalid Request Body"
-                        {:type :s-exp.legba.request/invalid-body
-                         :errors [{:detail (ex-message e)}]}))))
-    request))
 
 (defn validate
   "Performs validation of RING request map"

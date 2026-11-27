@@ -8,7 +8,6 @@
             [ring.util.codec :as codec]
             [s-exp.legba.middleware :as m]
             [s-exp.legba.openapi-schema :as schema]
-            [s-exp.legba.request :as request]
             [s-exp.legba.router :as router]))
 
 (def default-options
@@ -74,9 +73,7 @@
                        (let [h (m/wrap-validation handler schema method path opts)]
                          (vary-meta (ring-params/wrap-params
                                      (fn [request]
-                                       (h (-> request
-                                              ring-cookies/cookies-request
-                                              request/parse-multipart-params))))
+                                       (h (ring-cookies/cookies-request request))))
                                     merge (meta h))))))
             {}
             paths)))

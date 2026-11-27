@@ -198,7 +198,7 @@ allow path params matching for validation.
 `:cookies` is already present on the request) to allow cookie params
 validation.
 
-* Multipart requests are parsed with
+* Multipart requests to operations accepting multipart bodies are parsed with
 `ring.middleware.multipart-params/multipart-params-request` (unless
 `:multipart-params` is already present on the request, ex: parsed by your own
 `wrap-multipart-params` with custom options) to allow multipart body

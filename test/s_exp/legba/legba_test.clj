@@ -575,6 +575,7 @@
                                   [:post "/json"] record
                                   [:post "/form"] record
                                   [:post "/files"] record
+                                  [:post "/nobody"] record
                                   [:get "/health"] (fn [request] ((:health-response opts) request))
                                   [:get "/ranged"] (fn [request] ((:ranged-response opts) request))
                                   [:post "/binary"] (fn [_] {:status 200
@@ -954,3 +955,17 @@
                           :body {:ok true}}}
                         {})]
     (is (= 200 (:status (h {:request-method :get :uri "/headers-test"}))))))
+
+(deftest multipart-not-parsed-without-multipart-body-test
+  (let [{:keys [seen handler]} (bodies-handler)
+        body (str "--x\r\n"
+                  "Content-Disposition: form-data; name=\"f\"; filename=\"a.bin\"\r\n\r\n"
+                  "data\r\n"
+                  "--x--\r\n")]
+    (is (= 204 (:status (handler {:request-method :post
+                                  :uri "/nobody"
+                                  :headers {"content-type" "multipart/form-data; boundary=x"
+                                            "content-length" (str (count body))}
+                                  :body (input-stream body)}))))
+    (is (not (contains? @seen :multipart-params))
+        "multipart bodies are only parsed for operations accepting them")))
