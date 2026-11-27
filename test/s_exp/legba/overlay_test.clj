@@ -86,3 +86,17 @@
            (apply-actions base-schema-with-tags
                           [{"target" "$.nope" "update" {"x" 1}}
                            {"target" "$.nope" "remove" true}])))))
+
+(deftest apply-overlay-update-values-mutable-test
+  (testing "values inserted by update can be changed by later actions"
+    (is (= {"title" "Test API" "version" "1.0.0" "contact" {"email" "a@b.c"} "x-a" {"c" 2}}
+           (get (apply-actions base-schema-with-tags
+                               [{"target" "$.info" "update" {"x-a" {"b" 1 "c" 2}}}
+                                {"target" "$.info.x-a.b" "remove" true}])
+                "info"))))
+  (testing "values inserted at several targets are independent"
+    (is (= [{"name" "a" "x" {"y" 1 "z" 2}} {"name" "b" "x" {"y" 1}}]
+           (get (apply-actions (json/write-value-as-string {"tags" [{"name" "a"} {"name" "b"}]})
+                               [{"target" "$.tags[*]" "update" {"x" {"y" 1}}}
+                                {"target" "$.tags[0].x" "update" {"z" 2}}])
+                "tags")))))

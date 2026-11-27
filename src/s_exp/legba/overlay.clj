@@ -15,6 +15,20 @@ https://spec.openapis.org/overlay/latest.html  "
 
 (def ^:private preds (into-array Predicate []))
 
+(defn- mutable-copy
+  "Returns a deep copy of `x` as mutable maps and lists, so that later actions
+  can modify it"
+  [x]
+  (cond
+    (instance? Map x)
+    (let [m (LinkedHashMap.)]
+      (doseq [[k v] x]
+        (.put m k (mutable-copy v)))
+      m)
+    (instance? List x)
+    (ArrayList. ^java.util.Collection (mapv mutable-copy x))
+    :else x))
+
 (defn- deep-merge
   "Merges `update` into `target`: objects are merged recursively, any other
   value is replaced by `update`"
@@ -24,7 +38,7 @@ https://spec.openapis.org/overlay/latest.html  "
       (doseq [[k v] update]
         (.put m k (deep-merge (.get m k) v)))
       m)
-    update))
+    (mutable-copy update)))
 
 (defn- apply-update
   "Apply an update to the OpenAPI schema at the given target path.
@@ -43,7 +57,7 @@ https://spec.openapis.org/overlay/latest.html  "
           (reify MapFunction
             (map [_ current _configuration]
               (if (instance? List current)
-                (doto (ArrayList. ^List current) (.add update))
+                (doto (ArrayList. ^List current) (.add (mutable-copy update)))
                 (deep-merge current update)))))
     (catch PathNotFoundException _e
       openapi)))
