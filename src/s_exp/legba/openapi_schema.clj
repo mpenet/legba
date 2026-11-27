@@ -75,6 +75,21 @@
                                               (update-existing "headers"
                                                                #(update-vals % resolve-ref))))))))))
 
+(defn merge-path-parameters
+  "Adds path item level `path-parameters` to `operation` parameters. Operation
+  level parameters override path item level ones with the same name and
+  location"
+  [operation path-parameters]
+  (let [param-key (juxt #(get % "name") #(get % "in"))
+        operation-parameters (get operation "parameters")
+        overridden (into #{} (map param-key) operation-parameters)
+        parameters (-> []
+                       (into (remove (comp overridden param-key)) path-parameters)
+                       (into operation-parameters))]
+    (cond-> operation
+      (seq parameters)
+      (assoc "parameters" parameters))))
+
 (def schema-registry-config
   "Default reusable `SchemaRegistryConfig` instance.
 

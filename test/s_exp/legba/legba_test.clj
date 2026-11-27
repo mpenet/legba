@@ -706,3 +706,24 @@
         {:keys [status body]} (read-body-as-edn (h {:request-method :get :uri "/headers-test"}))]
     (is (= 500 status) "headers are matched regardless of case")
     (is (= "Invalid Response Header: X-Optional-Header:42" (get body "title")))))
+
+(deftest path-level-params-test
+  (let [h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})
+                              [:get "/headers"] (fn [_] {:status 200})
+                              [:get "/cookies"] (fn [_] {:status 200})
+                              [:get "/levels/{id}"] (fn [_] {:status 200})}
+                             "classpath://schema/oas/3.1/params.json")
+        call (fn [id qs]
+               (let [{:keys [status body]} (read-body-as-edn
+                                            (h {:request-method :get
+                                                :uri (str "/levels/" id)
+                                                :query-string qs}))]
+                 [status (get body "type")]))]
+    (is (= [200 nil] (call item-id "q=1")) "operation param overrides path-level required")
+    (is (= [200 nil] (call item-id "q=1&mode=b")))
+    (is (= [400 "#/http-problem-types/request-invalid-query-parameters"] (call item-id "q=1&mode=a"))
+        "operation param schema overrides path-level one")
+    (is (= [400 "#/http-problem-types/request-missing-query-parameter"] (call item-id nil))
+        "path-level query param")
+    (is (= [400 "#/http-problem-types/request-invalid-path-parameters"] (call "nope" "q=1"))
+        "path-level path param")))

@@ -15,15 +15,14 @@
   [handler schema method path {:as opts :keys [include-schema]}]
   (let [openapi-schema (:openapi-schema schema)
         path-schema (get-in openapi-schema ["paths" path])
-        path-parameters (schema/resolve-operation-refs
-                         openapi-schema
-                         (select-keys path-schema ["parameters"]))
-        sub-schema (cond-> (schema/resolve-operation-refs
-                            openapi-schema
-                            (get path-schema (name method)))
-                     (seq path-parameters)
-                     ;; we could have validation at the path level, before the method scope
-                     (assoc :path-parameters path-parameters))]
+        path-parameters (-> (schema/resolve-operation-refs
+                             openapi-schema
+                             (select-keys path-schema ["parameters"]))
+                            (get "parameters"))
+        sub-schema (-> (schema/resolve-operation-refs
+                        openapi-schema
+                        (get path-schema (name method)))
+                       (schema/merge-path-parameters path-parameters))]
     (-> (fn [request]
           (let [request (request/validate
                          request
