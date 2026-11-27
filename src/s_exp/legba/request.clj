@@ -105,20 +105,16 @@
                      opts))
   request)
 
-(defn validate-method-params
-  "Performs extensive validation of \"path\" \"parameters\""
+(defn validate-path-params
+  "Performs eventual validation of \"parameters\" of type \"path\""
   [request schema sub-schema {:as opts :keys [path-params-key]}]
-  (when-let [m-path-params (path-params-schema sub-schema)]
-    (doseq [[schema-key param-schema] m-path-params
-            :let [param-val (get-in request [path-params-key schema-key])]]
-      (when-let [errors (schema/validate schema
-                                         (get param-schema "schema")
-                                         (json/clj->json-node param-val)
-                                         opts)]
-        (throw (ex-info "Invalid Path Parameters"
-                        {:type :s-exp.legba.request/invalid-path-parameters
-                         :schema m-path-params
-                         :errors errors})))))
+  (when-let [params (path-params-schema sub-schema)]
+    (validate-params request schema params
+                     (fn [request param-name]
+                       (get-in request [path-params-key param-name]
+                               :s-exp.legba.request/missing))
+                     "path"
+                     opts))
   request)
 
 (defn- read-json-body
@@ -196,7 +192,7 @@
   "Performs validation of RING request map"
   [request schema sub-schema opts]
   (-> request
-      (validate-method-params schema sub-schema opts)
+      (validate-path-params schema sub-schema opts)
       (validate-query-params schema sub-schema opts)
       (validate-header-params schema sub-schema opts)
       (validate-cookie-params schema sub-schema opts)
@@ -215,5 +211,6 @@
        :s-exp.legba.request/missing-body
        :s-exp.legba.request/missing-cookie-parameter
        :s-exp.legba.request/missing-header-parameter
+       :s-exp.legba.request/missing-path-parameter
        :s-exp.legba.request/missing-query-parameter])
 (ex/derive :s-exp.legba.request/invalid :s-exp.legba/invalid)
