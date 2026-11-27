@@ -6,7 +6,8 @@
             [s-exp.legba.json :as json]
             [s-exp.legba.json-pointer :as jp]
             [s-exp.legba.mime-type :as mime-type]
-            [s-exp.legba.openapi-schema :as oas]))
+            [s-exp.legba.openapi-schema :as oas]
+            [s-exp.legba.response :as response]))
 
 (def item-id (str (random-uuid)))
 
@@ -63,7 +64,7 @@
                       [:post "/notes"] (fn [_request] {:status 204})
                       [:get "/headers-test"] (fn [_request] headers-test-response)}
                      schema-path
-                     opts))
+                     (merge {:validate-response response/validate} opts)))
 
 (deftest requests-test-yaml
   (let [h (make-handler {:schema-path "classpath://schema/oas/3.1/store.yaml"})]
@@ -463,7 +464,8 @@
                                   "X-Rate-Limit" "10"}
                         :body {:name "foo"}})
         h (l/routing-handler {[:post "/things/{thingId}"] (fn [_] @response)}
-                             "classpath://schema/oas/3.1/refs.json")
+                             "classpath://schema/oas/3.1/refs.json"
+                             {:validate-response response/validate})
         req (fn [& {:keys [thing-id query-string body]
                     :or {thing-id item-id
                          query-string "limit=1"
@@ -563,7 +565,7 @@
                                   [:post "/form"] record
                                   [:get "/health"] (fn [request] ((:health-response opts) request))}
                                  "classpath://schema/oas/3.1/bodies.json"
-                                 opts)}))
+                                 (merge {:validate-response response/validate} opts))}))
 
 (deftest non-json-request-body-test
   (let [{:keys [seen handler]} (bodies-handler)]
@@ -611,3 +613,27 @@
            (get-in (read-body-as-edn (health "TOO LONG")) [:body "type"])))
     (is (= "streamed" (slurp (:body (health (input-stream "streamed")))))
         "non string bodies are passed through untouched")))
+
+(deftest validate-response-option-test
+  (let [invalid-response {:status 201 :body {:name "yolo" :id item-id :value ""}}
+        routes {[:post "/items"] (fn [_] invalid-response)}
+        req (fn [] {:request-method :post
+                    :headers {"content-type" "application/json"}
+                    :uri "/items"
+                    :body (input-stream "{\"name\": \"asdf\", \"value\":1.0}")})
+        schema-path "classpath://schema/oas/3.1/store.json"]
+    (is (= {:status 201 :body {"name" "yolo" "id" item-id "value" ""}}
+           (read-body-as-edn ((l/routing-handler routes schema-path) (req))))
+        "responses are not validated by default, json body is still encoded")
+    (let [calls (atom [])
+          h (l/routing-handler routes
+                               schema-path
+                               {:validate-response
+                                (fn [response schema sub-schema opts]
+                                  (swap! calls conj [response
+                                                     (:schema-uri schema)
+                                                     (:json-pointer (meta sub-schema))
+                                                     (fn? (:validate-response opts))])
+                                  (assoc response :status 299))})]
+      (is (= 299 (:status (h (req)))) "validate-response fn return value is the response")
+      (is (= [[invalid-response schema-path "/paths/~1items/post" true]] @calls)))))

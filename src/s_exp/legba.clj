@@ -14,7 +14,8 @@
    :path-params-key :path-params
    :write-response-json-body true
    :read-request-json-body true
-   :schema-src-type :path})
+   :schema-src-type :path
+   :validate-response (fn [response _schema _sub-schema _opts] response)})
 
 (defn ensure-route-coverage!
   "Checks that a map of openapi-handlers covers all paths defined by the schema"
@@ -52,7 +53,12 @@
 
   * `:schema-src-type` - `:path` (default) to load from a URI/path via
   `read-schema`, or `:string` to load from a raw JSON/YAML string via
-  `read-schema-str`"
+  `read-schema-str`
+
+  * `:validate-response` - function of `response`, `schema`, `sub-schema` and
+  `opts` returning the response to send. Defaults to a function returning the
+  response unvalidated, `s-exp.legba.response/validate` validates the response
+  and throws on invalid responses"
   [schema-src & {:as opts}]
   (let [opts (merge default-options opts)
         schema (if (= :string (:schema-src-type opts))
@@ -87,7 +93,12 @@
   to `s-exp.legba.openapi-schema/validation-result`
 
   * `:include-schema`: - adds the path-relevant schema portion to the
-  request-map under `:s-exp.legba/schema` (`false` by default)"
+  request-map under `:s-exp.legba/schema` (`false` by default)
+
+  * `:validate-response` - function of `response`, `schema`, `sub-schema` and
+  `opts` returning the response to send. Defaults to a function returning the
+  response unvalidated, `s-exp.legba.response/validate` validates the response
+  and throws on invalid responses"
   [routes schema-src & {:as opts}]
   (let [opts (merge default-options opts)
         middlewares* (middlewares schema-src opts)
@@ -120,6 +131,11 @@
     to `s-exp.legba.openapi-schema/validation-result`
 
   * `:extra-routes` - extra routes to be passed to the underlying router
+
+  * `:validate-response` - function of `response`, `schema`, `sub-schema` and
+  `opts` returning the response to send. Defaults to a function returning the
+  response unvalidated, `s-exp.legba.response/validate` validates the response
+  and throws on invalid responses
 
   throw and assocs the error on the ring response as response-validation-error.  "
   [routes schema-src & {:as opts

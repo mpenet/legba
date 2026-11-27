@@ -33,8 +33,14 @@
                 request (cond-> request
                           include-schema
                           (assoc :s-exp.legba/schema sub-schema))
-                response (handler request)]
-            (response/validate response schema sub-schema opts)))
+                response ((:validate-response opts)
+                          (handler request)
+                          schema
+                          sub-schema
+                          opts)]
+            (cond-> response
+              (:write-response-json-body opts)
+              response/encode-body)))
         (vary-meta assoc
                    :schema schema
                    :sub-schema sub-schema))))

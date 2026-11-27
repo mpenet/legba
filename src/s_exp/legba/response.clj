@@ -5,6 +5,13 @@
             [s-exp.legba.mime-type :as mime-type]
             [s-exp.legba.openapi-schema :as schema]))
 
+(defn- content-type
+  "Returns response content-type from `headers`, defaulting to
+  `application/json`"
+  [headers]
+  (or (some-> headers (update-keys str/lower-case) (get "content-type"))
+      "application/json"))
+
 (defn validate-response-body
   "Performs eventual validation of response body"
   [{:as response
@@ -13,8 +20,7 @@
    schema sub-schema opts]
   (let [ct-schema (or (get-in sub-schema ["responses" (str status)])
                       (get-in sub-schema ["responses" "default"]))
-        content-type (or (some-> headers (update-keys str/lower-case) (get "content-type"))
-                         "application/json")]
+        content-type (content-type headers)]
     (when-not ct-schema
       (throw (ex-info "Invalid response format for status"
                       {:type :s-exp.legba.response/invalid-format-for-status
@@ -28,11 +34,7 @@
               json-body (json/json-content-type? content-type)
               body (cond
                      json-body (json/clj->json-node body)
-                     (string? body) (json/clj->json-node body))
-              ;; we can convert already, either we output in error, or response
-              response (cond-> response
-                         (and json-body (:write-response-json-body opts))
-                         (assoc :body (json/json-node->str body)))]
+                     (string? body) (json/clj->json-node body))]
           (when-let [errors (when body
                               (schema/validate schema
                                                body-schema
@@ -79,6 +81,13 @@
                            :errors errors
                            :response response}))))))
   response)
+
+(defn encode-body
+  "Encodes `response` body to a JSON string when its content-type is json"
+  [{:as response :keys [body headers]}]
+  (cond-> response
+    (and (some? body) (json/json-content-type? (content-type headers)))
+    (assoc :body (json/json-node->str (json/clj->json-node body)))))
 
 (defn validate
   "Performs validation of RING response map"

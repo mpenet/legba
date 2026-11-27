@@ -164,6 +164,22 @@ There's also an extra argument with options:
   URI/file path and loads it via `read-schema`; `:string` treats it as a raw
   JSON or YAML string and loads it via `read-schema-str`
 
+* `:validate-response` - function of `response`, `schema`, `sub-schema` and
+  `opts` returning the response to send. Defaults to a function returning the
+  response unvalidated. Pass `s-exp.legba.response/validate` to validate
+  responses and error out on invalid ones, or wrap it to log errors and still
+  send the original response:
+
+```clojure
+{:validate-response
+ (fn [response schema sub-schema opts]
+   (try
+     (s-exp.legba.response/validate response schema sub-schema opts)
+     (catch clojure.lang.ExceptionInfo e
+       (log/warn e "Invalid response")
+       response)))}
+```
+
 ### Notes
 
 * You don't have to do any JSON marshaling, if the content-type is of
