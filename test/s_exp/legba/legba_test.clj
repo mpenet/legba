@@ -573,3 +573,12 @@
                                   :body (input-stream "hello world")}))))
     (is (= "hello world" (slurp (:body @seen)))
         "body is passed through untouched")))
+
+(deftest unread-json-request-body-test
+  (let [{:keys [seen handler]} (bodies-handler :read-request-json-body false)]
+    (is (= 204 (:status (handler {:request-method :post
+                                  :uri "/json"
+                                  :headers {"content-type" "application/json"}
+                                  :body (input-stream "{\"a\":\"é\"}")}))))
+    (is (= "{\"a\":\"é\"}" (slurp (:body @seen)))
+        "handler can read the original body")))

@@ -3,7 +3,8 @@
             [s-exp.legba.json :as json]
             [s-exp.legba.mime-type :as mime-type]
             [s-exp.legba.openapi-schema :as schema])
-  (:import (com.fasterxml.jackson.core JsonProcessingException)))
+  (:import (com.fasterxml.jackson.core JsonProcessingException)
+           (java.io ByteArrayInputStream)))
 
 (defn- match->params-schema-fn
   "Returns a fn that will match schema \"parameters\" by `param-type`"
@@ -116,11 +117,11 @@
   request)
 
 (defn- read-json-body
-  "Parses json request `body` into a JsonNode, throws an invalid-body error if it
-  is not valid json"
-  [body body-schema]
+  "Parses json request `body-str` into a JsonNode, throws an invalid-body error
+  if it is not valid json"
+  [^String body-str body-schema]
   (try
-    (-> body slurp json/str->json-node)
+    (json/str->json-node body-str)
     (catch JsonProcessingException e
       (throw (ex-info "Invalid Request Body"
                       {:type :s-exp.legba.request/invalid-body
@@ -158,8 +159,9 @@
             ;; so we convert that map to a JsonNode for schema validation.
             ;; Other content types are not validated and the body is left untouched.
             (let [json-body (json/json-content-type? content-type)
+                  body-str (when json-body (slurp body))
                   body (cond
-                         json-body (read-json-body body body-schema)
+                         json-body (read-json-body body-str body-schema)
                          multipart-body (json/clj->json-node (:multipart-params request))
                          :else body)]
               (when-let [errors (when (or json-body multipart-body)
@@ -172,8 +174,10 @@
                                  :schema body-schema
                                  :errors errors})))
               (cond-> request
-                (and json-body (:read-request-json-body opts))
-                (assoc :body (json/json-node->clj body opts))))
+                json-body
+                (assoc :body (if (:read-request-json-body opts)
+                               (json/json-node->clj body opts)
+                               (ByteArrayInputStream. (.getBytes ^String body-str "UTF-8"))))))
             (throw (ex-info "Invalid content type for request"
                             {:type :s-exp.legba.request/invalid-content-type
                              :errors [{:pointer (-> req-body-schema meta :json-pointer)
