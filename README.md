@@ -58,7 +58,7 @@ backward compatibly until I strip the alpha tag from the released version.
 
 You can either:
 
-* Either use `s-exp.legba.handler/handlers`: taking an OpenAPI file and a map of
+* Either use `s-exp.legba/handlers`: taking an OpenAPI file and a map of
   `[method path]` -> `handler`, it will return a new map of `[method path]` ->
   `handler`, with all handlers wrapped with an OpenAPI validation
   middleware. From this map you can then plug the OpenAPI handlers in any
@@ -70,6 +70,9 @@ You can either:
   marshaling of the data according to the schema (via
   networknt/json-schema-validator). This handler can simply be plugged to a RING
   server adapter and you're good to go.
+
+Both throw if the map of handlers does not cover every operation of the
+OpenAPI schema.
   
 ## Route Syntax
 

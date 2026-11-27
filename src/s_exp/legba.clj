@@ -20,20 +20,17 @@
    :schema-src-type :path
    :validate-response (fn [response _schema _sub-schema _opts] response)})
 
+(defn- ensure-coverage!
+  "Checks that `routes` has a handler for every [method path] of `coords`"
+  [routes coords]
+  (when-let [missing-routes (seq (remove #(contains? routes %) coords))]
+    (ex/ex-incorrect! (format "Missing handlers for %s"
+                              (str/join ", " (map pr-str missing-routes))))))
+
 (defn ensure-route-coverage!
   "Checks that a map of openapi-handlers covers all paths defined by the schema"
-  [routes {:as _schema :keys [openapi-schema]}]
-  (let [missing-routes
-        (for [[path methods] (get openapi-schema "paths")
-              [method & _] methods
-              :when (#{"delete" "get" "head" "options" "patch" "post" "put" "trace"} method)
-              :let [method (keyword method)
-                    matching-entry (get routes [(keyword method) path])]
-              :when (not matching-entry)]
-          [path method])]
-    (when (seq missing-routes)
-      (ex/ex-incorrect! (format "Missing handlers for %s"
-                                (str/join ", " missing-routes))))))
+  [routes schema]
+  (ensure-coverage! routes (keys (schema/schema->routes-schema schema))))
 
 (defn middlewares
   "From a sequence of [method path] tuples returns a map of [method path] ->
@@ -106,7 +103,7 @@
   [routes schema-src & {:as opts}]
   (let [opts (merge default-options opts)
         middlewares* (middlewares schema-src opts)
-        _ (ensure-route-coverage! routes middlewares*)]
+        _ (ensure-coverage! routes (keys middlewares*))]
     (reduce (fn [m [coords middleware]]
               (if-let [handler (get routes coords)]
                 (assoc m coords (middleware handler))

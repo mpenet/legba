@@ -15,6 +15,17 @@
   [s]
   (io/input-stream (.getBytes s)))
 
+(defn test-routing-handler
+  "Same as `l/routing-handler`, with handlers answering 200 for the schema
+  operations not in `routes`"
+  [routes schema-path & [opts]]
+  (l/routing-handler (merge (into {}
+                                  (map (fn [coords] [coords (fn [_] {:status 200})]))
+                                  (keys (oas/schema->routes-schema (oas/read-schema schema-path))))
+                            routes)
+                     schema-path
+                     opts))
+
 (defn make-handler
   [{:as _response-mocks
     :keys [item-by-id-response
@@ -545,7 +556,7 @@
     (is (= "#/http-problem-types/request-invalid-content-type" (get body "type")))))
 
 (deftest query-param-values-test
-  (let [h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})}
+  (let [h (test-routing-handler {[:get "/search"] (fn [_] {:status 200})}
                              "classpath://schema/oas/3.1/params.json")
         status (fn [qs] (:status (h {:request-method :get :uri "/search" :query-string qs})))]
     (is (= 200 (status "tags=a&tags=b")) "repeated param as array")
@@ -560,7 +571,7 @@
   (let [seen (atom nil)
         record (fn [request] (reset! seen request) {:status 204})]
     {:seen seen
-     :handler (l/routing-handler {[:post "/text"] record
+     :handler (test-routing-handler {[:post "/text"] record
                                   [:post "/json"] record
                                   [:post "/form"] record
                                   [:get "/health"] (fn [request] ((:health-response opts) request))
@@ -628,10 +639,10 @@
                     :body (input-stream "{\"name\": \"asdf\", \"value\":1.0}")})
         schema-path "classpath://schema/oas/3.1/store.json"]
     (is (= {:status 201 :body {"name" "yolo" "id" item-id "value" ""}}
-           (read-body-as-edn ((l/routing-handler routes schema-path) (req))))
+           (read-body-as-edn ((test-routing-handler routes schema-path) (req))))
         "responses are not validated by default, json body is still encoded")
     (let [calls (atom [])
-          h (l/routing-handler routes
+          h (test-routing-handler routes
                                schema-path
                                {:validate-response
                                 (fn [response schema sub-schema opts]
@@ -658,7 +669,7 @@
     (is (= [404 {"c" 1}] (ranged 404 {:c 1})) "default when no exact or range status")))
 
 (deftest header-params-test
-  (let [h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})
+  (let [h (test-routing-handler {[:get "/search"] (fn [_] {:status 200})
                               [:get "/headers"] (fn [_] {:status 200})}
                              "classpath://schema/oas/3.1/params.json")
         call (fn [headers]
@@ -675,7 +686,7 @@
 
 (deftest cookie-params-test
   (let [seen (atom nil)
-        h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})
+        h (test-routing-handler {[:get "/search"] (fn [_] {:status 200})
                               [:get "/headers"] (fn [_] {:status 200})
                               [:get "/cookies"] (fn [request] (reset! seen request) {:status 200})}
                              "classpath://schema/oas/3.1/params.json")
@@ -693,7 +704,8 @@
 (deftest routing-handler*-default-options-test
   (let [h (l/routing-handler* {[:get "/item/{itemId}"] (fn [request]
                                                          {:status 200
-                                                          :body (:path-params request)})}
+                                                          :body (:path-params request)})
+                               [:post "/item/{itemId}"] (fn [_] {:status 200})}
                               "classpath://test_path_params.json")]
     (is (= {:status 200 :body {"itemId" item-id}}
            (read-body-as-edn (h {:request-method :get :uri (str "/item/" item-id)}))))))
@@ -711,7 +723,7 @@
     (is (= "Invalid Response Header: X-Optional-Header:42" (get body "title")))))
 
 (deftest path-level-params-test
-  (let [h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})
+  (let [h (test-routing-handler {[:get "/search"] (fn [_] {:status 200})
                               [:get "/headers"] (fn [_] {:status 200})
                               [:get "/cookies"] (fn [_] {:status 200})
                               [:get "/levels/{id}"] (fn [_] {:status 200})}
@@ -732,7 +744,7 @@
         "path-level path param")))
 
 (deftest content-params-test
-  (let [h (l/routing-handler {[:get "/content-params"] (fn [_] {:status 200})}
+  (let [h (test-routing-handler {[:get "/content-params"] (fn [_] {:status 200})}
                              "classpath://schema/oas/3.1/params.json")
         call (fn [qs]
                (let [{:keys [status body]} (read-body-as-edn
@@ -792,3 +804,13 @@
   (is (= :s-exp.legba.json-pointer/invalid-pointer
          (try (jp/parse-json-pointer "nope")
               (catch clojure.lang.ExceptionInfo e (:type (ex-data e)))))))
+
+(deftest route-coverage-test
+  (let [schema "classpath://schema/oas/3.1/refs.json"]
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo
+                          #"Missing handlers for \[:post \"/things/\{thingId\}\"\]"
+                          (l/routing-handler {} schema)))
+    (is (fn? (l/routing-handler {[:post "/things/{thingId}"] (fn [_] {:status 200})} schema)))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo
+                          #"Missing handlers"
+                          (l/ensure-route-coverage! {} (oas/read-schema schema))))))

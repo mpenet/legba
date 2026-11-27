@@ -101,11 +101,11 @@ Default options used by openapi-handler
 ## <a name="s-exp.legba/ensure-route-coverage!">`ensure-route-coverage!`</a><a name="s-exp.legba/ensure-route-coverage!"></a>
 ``` clojure
 
-(ensure-route-coverage! routes {:as _schema, :keys [openapi-schema]})
+(ensure-route-coverage! routes schema)
 ```
 
 Checks that a map of openapi-handlers covers all paths defined by the schema
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L23-L36">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L30-L33">Source</a></sub></p>
 
 ## <a name="s-exp.legba/handlers">`handlers`</a><a name="s-exp.legba/handlers"></a>
 ``` clojure
@@ -135,7 +135,7 @@ From a map of [method path] -> ring handler returns a map of [method path] ->
   `opts` returning the response to send. Defaults to a function returning the
   response unvalidated, [`s-exp.legba.response/validate`](#s-exp.legba.response/validate) validates the response
   and throws on invalid responses
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L83-L115">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L80-L112">Source</a></sub></p>
 
 ## <a name="s-exp.legba/middlewares">`middlewares`</a><a name="s-exp.legba/middlewares"></a>
 ``` clojure
@@ -169,7 +169,7 @@ From a sequence of [method path] tuples returns a map of [method path] ->
   `opts` returning the response to send. Defaults to a function returning the
   response unvalidated, [`s-exp.legba.response/validate`](#s-exp.legba.response/validate) validates the response
   and throws on invalid responses
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L38-L81">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L35-L78">Source</a></sub></p>
 
 ## <a name="s-exp.legba/routing-handler">`routing-handler`</a><a name="s-exp.legba/routing-handler"></a>
 ``` clojure
@@ -180,7 +180,7 @@ From a sequence of [method path] tuples returns a map of [method path] ->
 Same as [`routing-handler*`](#s-exp.legba/routing-handler*) but wraps with
   [`s-exp.legba.middleware/wrap-error-response`](#s-exp.legba.middleware/wrap-error-response) middleware turning exceptions
   into nicely formatted error responses
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L156-L165">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L153-L162">Source</a></sub></p>
 
 ## <a name="s-exp.legba/routing-handler*">`routing-handler*`</a><a name="s-exp.legba/routing-handler*"></a>
 ``` clojure
@@ -213,7 +213,7 @@ Takes a map of routes as [method path] -> ring-handler, turns them into a map
   `opts` returning the response to send. Defaults to a function returning the
   response unvalidated, [`s-exp.legba.response/validate`](#s-exp.legba.response/validate) validates the response
   and throws on invalid responses
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L117-L154">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba.clj#L114-L151">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.json">s-exp.legba.json</a>
