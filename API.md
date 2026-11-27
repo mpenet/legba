@@ -732,7 +732,7 @@ Loading, $ref resolution and validation of OpenAPI 3.1 schemas and of
 ```
 
 Returns json-schema from schema-registry at `schema-uri`/`json-pointer`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L161-L167">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L159-L165">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/merge-path-parameters">`merge-path-parameters`</a><a name="s-exp.legba.openapi-schema/merge-path-parameters"></a>
 ``` clojure
@@ -743,7 +743,7 @@ Returns json-schema from schema-registry at `schema-uri`/`json-pointer`
 Adds path item level `path-parameters` to `operation` parameters. Operation
   level parameters override path item level ones with the same name and
   location
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L91-L104">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L89-L102">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/path-item">`path-item`</a><a name="s-exp.legba.openapi-schema/path-item"></a>
 ``` clojure
@@ -753,7 +753,7 @@ Adds path item level `path-parameters` to `operation` parameters. Operation
 
 Returns the Path Item Object of `path` in `openapi-schema`, following a local
   $ref
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L54-L58">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L52-L56">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/read-schema">`read-schema`</a><a name="s-exp.legba.openapi-schema/read-schema"></a>
 ``` clojure
@@ -766,7 +766,7 @@ Loads JSON or YAML schema from `schema-uri` and returns
   of resolved schemas) that contains all the
   necessary information to perform `validate!` calls later (minus a JSON
   pointer).
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L197-L205">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L195-L203">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/read-schema-str">`read-schema-str`</a><a name="s-exp.legba.openapi-schema/read-schema-str"></a>
 ``` clojure
@@ -783,7 +783,7 @@ Loads a JSON or YAML OpenAPI schema from a raw string `s`.
 
   Returns the same map as [`read-schema`](#s-exp.legba.openapi-schema/read-schema): `{:openapi-schema … :schema-uri …
   :schema-registry …}`.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L207-L223">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L205-L221">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/resolve-operation-refs">`resolve-operation-refs`</a><a name="s-exp.legba.openapi-schema/resolve-operation-refs"></a>
 ``` clojure
@@ -793,7 +793,7 @@ Loads a JSON or YAML OpenAPI schema from a raw string `s`.
 
 Resolves the Reference Objects of an operation `sub-schema`: parameters,
   requestBody, responses and response headers
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L74-L89">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L72-L87">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/resolve-ref">`resolve-ref`</a><a name="s-exp.legba.openapi-schema/resolve-ref"></a>
 ``` clojure
@@ -804,14 +804,14 @@ Resolves the Reference Objects of an operation `sub-schema`: parameters,
 Follows local `$ref`s (`#/...`) from `node` to the referenced node within
   `openapi-schema`. Returns `node` as is when it is not a Reference Object.
   Throws on non local, unresolvable or circular references.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L29-L52">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L27-L50">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/schema->routes-schema">`schema->routes-schema`</a><a name="s-exp.legba.openapi-schema/schema->routes-schema"></a>
 ``` clojure
 
 (schema->routes-schema {:as _schema, :keys [openapi-schema]})
 ```
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L60-L66">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L58-L64">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/schema-registry-config">`schema-registry-config`</a><a name="s-exp.legba.openapi-schema/schema-registry-config"></a>
 
@@ -828,7 +828,7 @@ Default reusable `SchemaRegistryConfig` instance.
   - Use `JSON_PATH` for error paths in validation results
 
   This config can be reused for schema load/validation for performance and consistency.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L106-L124">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L104-L122">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/validate">`validate`</a><a name="s-exp.legba.openapi-schema/validate"></a>
 ``` clojure
@@ -837,7 +837,7 @@ Default reusable `SchemaRegistryConfig` instance.
 ```
 
 Validates a `val` against `schema`
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L238-L243">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L237-L242">Source</a></sub></p>
 
 ## <a name="s-exp.legba.openapi-schema/validate-schema!">`validate-schema!`</a><a name="s-exp.legba.openapi-schema/validate-schema!"></a>
 ``` clojure
@@ -857,7 +857,7 @@ Validates a user-provided JSON schema against the OpenAPI 3.1 base schema.
 
   This function uses the OpenAPI 3.1 base schema loaded from the local classpath
   to validate the user schema and reports any problems found in a structured way.
-<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L126-L159">Source</a></sub></p>
+<p><sub><a href="https://github.com/mpenet/legba/blob/main/src/s_exp/legba/openapi_schema.clj#L124-L157">Source</a></sub></p>
 
 -----
 # <a name="s-exp.legba.overlay">s-exp.legba.overlay</a>

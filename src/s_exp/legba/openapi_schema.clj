@@ -15,9 +15,7 @@
             SchemaLocation)
            (com.networknt.schema.dialect Dialects)
            (com.networknt.schema.path PathType)
-           (com.networknt.schema.resource SchemaIdResolvers$Builder)
-           (java.util.concurrent ConcurrentHashMap)
-           (java.util.function Function)))
+           (com.networknt.schema.resource SchemaIdResolvers$Builder)))
 
 (set! *warn-on-reflection* true)
 
@@ -192,7 +190,7 @@
    :schema-uri schema-uri
    :schema-registry schema-registry
    ;; json-pointer -> Schema, resolving schemas being costly
-   :schemas (ConcurrentHashMap.)})
+   :schemas (atom {})})
 
 (defn read-schema
   "Loads JSON or YAML schema from `schema-uri` and returns
@@ -228,11 +226,12 @@
   ^Schema
   [{:as _schema :keys [schema-uri schema-registry schemas]} json-pointer]
   (if (and schemas json-pointer)
-    (.computeIfAbsent ^ConcurrentHashMap schemas
-                      json-pointer
-                      (reify Function
-                        (apply [_ json-pointer]
-                          (get-schema schema-registry schema-uri json-pointer))))
+    (or (get @schemas json-pointer)
+        ;; concurrent misses may resolve a schema more than once, which is
+        ;; harmless as resolving is idempotent
+        (let [s (get-schema schema-registry schema-uri json-pointer)]
+          (swap! schemas assoc json-pointer s)
+          s))
     (get-schema schema-registry schema-uri json-pointer)))
 
 (defn validate
