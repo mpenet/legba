@@ -16,7 +16,7 @@
   request (`include-schema`)."
   [handler schema method path {:as opts :keys [include-schema]}]
   (let [openapi-schema (:openapi-schema schema)
-        path-schema (get-in openapi-schema ["paths" path])
+        path-schema (schema/path-item openapi-schema path)
         path-parameters (-> (schema/resolve-operation-refs
                              openapi-schema
                              (select-keys path-schema ["parameters"]))

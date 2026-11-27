@@ -19,14 +19,6 @@
 
 (set! *warn-on-reflection* true)
 
-(defn schema->routes-schema
-  [{:as _schema :keys [openapi-schema]}]
-  (into {}
-        (for [[path methods] (get openapi-schema "paths")
-              [method sub-schema] methods
-              :when (#{"delete" "get" "head" "options" "patch" "post" "put" "trace"} method)]
-          {[(keyword method) path] sub-schema})))
-
 (defn- decode-fragment
   "Percent-decodes a URI fragment, leaving `+` untouched"
   [^String fragment]
@@ -56,6 +48,20 @@
                              :pointer (:json-pointer (meta node))}))
         (recur target (conj seen ref)))
       node)))
+
+(defn path-item
+  "Returns the Path Item Object of `path` in `openapi-schema`, following a local
+  $ref"
+  [openapi-schema path]
+  (resolve-ref openapi-schema (get-in openapi-schema ["paths" path])))
+
+(defn schema->routes-schema
+  [{:as _schema :keys [openapi-schema]}]
+  (into {}
+        (for [path (keys (get openapi-schema "paths"))
+              [method sub-schema] (path-item openapi-schema path)
+              :when (#{"delete" "get" "head" "options" "patch" "post" "put" "trace"} method)]
+          {[(keyword method) path] sub-schema})))
 
 (defn- update-existing
   [m k f]

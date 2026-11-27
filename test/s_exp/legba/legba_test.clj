@@ -1021,3 +1021,25 @@
     (is (fn? (build {"name" "q" "in" "query" "style" "deepObject" "schema" object})))
     (is (fn? (build {"name" "q" "in" "query" "explode" false "schema" {"type" "object"}}))
         "non exploded free-form objects are supported")))
+
+(deftest path-item-ref-test
+  (let [spec (jsonista/write-value-as-string
+              {"openapi" "3.1.0"
+               "info" {"title" "t" "version" "1"}
+               "components" {"pathItems" {"Pinged" {"get" {"parameters" [{"name" "limit" "in" "query"
+                                                                          "required" true
+                                                                          "schema" {"type" "integer"}}]
+                                                           "responses" {"200" {"description" "ok"}}}}}}
+               "paths" {"/ping" {"$ref" "#/components/pathItems/Pinged"}}})
+        ;; the bundled OpenAPI 3.1 schema does not allow path item $refs
+        opts {:schema-src-type :string :validate-schema false}
+        h (l/routing-handler {[:get "/ping"] (fn [_] {:status 200})} spec opts)
+        call (fn [qs]
+               (let [{:keys [status body]} (read-body-as-edn
+                                            (h {:request-method :get :uri "/ping" :query-string qs}))]
+                 [status (get body "type")]))]
+    (is (= [200 nil] (call "limit=1")))
+    (is (= [400 "#/http-problem-types/request-missing-query-parameter"] (call nil)))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Missing handlers"
+                          (l/routing-handler {} spec opts))
+        "path item $ref operations are covered")))
