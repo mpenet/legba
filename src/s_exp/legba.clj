@@ -80,7 +80,9 @@
                        (let [h (m/wrap-validation handler schema method path opts)]
                          (vary-meta (ring-params/wrap-params
                                      (fn [request]
-                                       (h (ring-cookies/cookies-request request))))
+                                       (h (cond-> request
+                                            (get-in request [:headers "cookie"])
+                                            ring-cookies/cookies-request))))
                                     merge (meta h))))))
             {}
             paths)))
