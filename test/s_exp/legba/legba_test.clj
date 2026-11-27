@@ -298,7 +298,8 @@
   (is (json/json-content-type? "application/json"))
   (is (json/json-content-type? "charset=utf8;application/json"))
   (is (json/json-content-type? "application/json;charset=utf8;"))
-  (is (not (json/json-content-type? "application/jsonp"))))
+  (is (not (json/json-content-type? "application/jsonp")))
+  (is (not (json/json-content-type? nil))))
 
 (deftest mime-type-matching-test
   (is (mime-type/match-mime-type? "*" "foo/bar"))
@@ -309,7 +310,8 @@
   (is (not (mime-type/match-mime-type? "*/bar" "foo/baz")))
   (is (not (mime-type/match-mime-type? "foo/*" "foox/bar")))
   (is (not (mime-type/match-mime-type? "foo/bar" "fo/br")))
-  (is (not (mime-type/match-mime-type? "foo/bar" "fooo/barr"))))
+  (is (not (mime-type/match-mime-type? "foo/bar" "fooo/barr")))
+  (is (not (mime-type/match-mime-type? "foo/*" nil))))
 
 (deftest read-schema-str-test
   (let [json-str (slurp (clojure.java.io/resource "schema/oas/3.1/store.json"))
@@ -526,3 +528,12 @@
     (is (= "#/http-problem-types/request-invalid-body" (get body "type")))
     (is (= "/paths/~1items/post/requestBody/content/application~1json/schema"
            (get-in body ["errors" 0 "pointer"])))))
+
+(deftest missing-content-type-test
+  (let [h (make-handler {})
+        {:keys [status body]} (read-body-as-edn
+                               (h {:request-method :post
+                                   :uri "/items"
+                                   :body (input-stream "{\"name\":\"a\",\"value\":1}")}))]
+    (is (= 400 status))
+    (is (= "#/http-problem-types/request-invalid-content-type" (get body "type")))))

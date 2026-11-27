@@ -158,8 +158,8 @@
 (defn json-content-type?
   "Returns true if `content-type` is `application/json`"
   [content-type]
-  (re-find #"(?i)application/json(:?[;]|$)"
-           content-type))
+  (some->> content-type
+           (re-find #"(?i)application/json(:?[;]|$)")))
 
 (def yaml-mapper
   (YAMLMapper.))

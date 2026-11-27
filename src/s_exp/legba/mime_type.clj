@@ -2,7 +2,9 @@
 
 (defn- parse-mime-type
   [s]
-  (next (re-find #"(?i)([a-z0-9\+\-\.\*]+)\/([a-z0-9\+\-\.\*]+)" s)))
+  (some->> s
+           (re-find #"(?i)([a-z0-9\+\-\.\*]+)\/([a-z0-9\+\-\.\*]+)")
+           next))
 
 (def ^:private memo-parse-mime-type
   (memoize parse-mime-type))
