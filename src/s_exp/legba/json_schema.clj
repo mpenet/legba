@@ -10,7 +10,6 @@
                                  InputFormat
                                  OutputFormat
                                  SchemaLocation)
-           (com.networknt.schema.dialect Dialect)
            (com.networknt.schema.path PathType)
            (java.io InputStream)
            (java.util HashMap)))
@@ -23,8 +22,6 @@
   This configures the validator to:
   - Enable JSON Schema reference preloading and caching
   - Enable format assertions (per the JSON Schema spec)
-  - Set maximum reference nesting depth to 40
-  - Handle `nullable` fields correctly
   - Use `JSON_PATH` for error paths in validation results
 
   This config can be reused for schema load/validation for performance and consistency."
@@ -119,13 +116,13 @@
 
   Returns:
 
-    An instance of the JSON Schema validator (`com.networknt.schema.JsonSchema`).
+    An instance of the JSON Schema validator (`com.networknt.schema.Schema`).
     This object can be reused to validate multiple values or payloads.
 
   Example:
-    (schema \"classpath:///tmp/foo.schema.json\")
-    (schema \"file:///data/schema/bar.json\")
-    (schema \"https://schemas.org/example.schema.json\")"
+    (read-schema \"classpath:///tmp/foo.schema.json\")
+    (read-schema \"file:///data/schema/bar.json\")
+    (read-schema \"https://schemas.org/example.schema.json\")"
   [^String schema-uri
    & {:as _opts :keys [schema-registry-config validate-schema]
       :or {schema-registry-config schema-registry-config
@@ -144,10 +141,10 @@
   An optional `:schema-uri` can be provided to anchor `$ref` resolution; if
   omitted a random `urn:legba:<uuid>` URI is generated.
 
-  Options mirror `schema`: `:schema-registry-config`, `:validate-schema`
+  Options mirror `read-schema`: `:schema-registry-config`, `:validate-schema`
   (default true).
 
-  Returns a `com.networknt.schema.JsonSchema` instance."
+  Returns a `com.networknt.schema.Schema` instance."
   [^String s
    & {:as _opts :keys [schema-uri schema-registry-config validate-schema]
       :or {schema-registry-config schema-registry-config
@@ -161,7 +158,7 @@
   "Validates a value against a previously loaded or constructed schema.
 
   Arguments:
-    - `schema`: The schema object returned from `schema`
+    - `schema`: The schema object returned from `read-schema`
     - `val`: The input to validate. Can be a JsonNode or a JSON string.
     - `:validation-result` (optional): Override for the function used to extract
   validation errors (defaults to this namespace's `validation-result`).
@@ -196,7 +193,7 @@
   "Validates a value against a given JSON Schema and throws if invalid.
 
   Arguments:
-    - `schema` (JsonSchema): A schema instance created by the `schema` function.
+    - `schema` (Schema): A schema instance created by `read-schema`.
     - `val`: The data to validate (can be a Jackson JsonNode or a JSON string).
     - Optional keyword arguments:
         - `:validation-result`: Custom function to extract validation errors
@@ -214,7 +211,7 @@
     (validate! myschema my-jackson-json-node)
 
   Useful for workflows where validation failure should abort or be handled via exception."
-  [^Dialect schema val & {:as opts}]
+  [^Schema schema val & {:as opts}]
   (when-let [errors (validate schema val opts)]
     (throw (ex-info "Invalid value"
                     {:type :s-exp.legba.json-schema/invalid-value

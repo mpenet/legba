@@ -93,8 +93,8 @@
   This configures the validator to:
   - Enable JSON Schema reference preloading and caching
   - Enable format assertions (per the JSON Schema spec)
-  - Set maximum reference nesting depth to 40
-  - Handle `nullable` fields correctly
+  - Loosely match types (ex: `\"1\"` as an integer), as parameter values are
+    strings
   - Use `JSON_PATH` for error paths in validation results
 
   This config can be reused for schema load/validation for performance and consistency."
