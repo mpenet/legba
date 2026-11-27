@@ -24,11 +24,27 @@
         (get responses (str (quot status 100) "XX"))
         (get responses "default"))))
 
+(defn encode-body
+  "Encodes `response` collection body to a JSON string when its content-type is
+  json. Other bodies (strings, streams, files) are left untouched"
+  [{:as response :keys [body headers]}]
+  (cond-> response
+    (and (coll? body) (json/json-content-type? (content-type headers)))
+    (assoc :body (json/clj->json-str body))))
+
+(defn- error-response
+  "Returns `response` as included in validation errors: encoded as per `opts`,
+  ready to be sent"
+  [response opts]
+  (cond-> response
+    (:write-response-json-body opts)
+    encode-body))
+
 (defn- json-body-node
   "Returns json `body` as a JsonNode for validation: collections and nil are
   converted, strings are parsed, other bodies (streams, files) are not
   validated and return nil"
-  [response body body-schema]
+  [response body body-schema opts]
   (cond
     (string? body)
     (try
@@ -39,7 +55,7 @@
                          :schema body-schema
                          :errors [{:pointer (-> body-schema meta :json-pointer)
                                    :detail (.getOriginalMessage e)}]
-                         :response response}))))
+                         :response (error-response response opts)}))))
     (or (nil? body) (coll? body))
     (json/clj->json-node body)))
 
@@ -55,7 +71,7 @@
       (throw (ex-info "Invalid response format for status"
                       {:type :s-exp.legba.response/invalid-format-for-status
                        :schema sub-schema
-                       :response response})))
+                       :response (error-response response opts)})))
     (if-let [content (get ct-schema "content")]
       (if-let [media-type-object (mime-type/match-media-type {"content" content} content-type)]
         (let [body-schema (get media-type-object "schema")
@@ -64,7 +80,7 @@
               ;; (streams, files) is not validated
               body (cond
                      (json/json-content-type? content-type)
-                     (json-body-node response body body-schema)
+                     (json-body-node response body body-schema opts)
                      (string? body)
                      (json/clj->json-node body))]
           (when-let [errors (when (and body-schema body)
@@ -76,12 +92,12 @@
                             {:type :s-exp.legba.response/invalid-body
                              :schema body-schema
                              :errors errors
-                             :response response})))
+                             :response (error-response response opts)})))
           response)
         (throw (ex-info "Invalid response content-type"
                         {:type :s-exp.legba.response/invalid-content-type
                          :schema ct-schema
-                         :response response})))
+                         :response (error-response response opts)})))
       ;; no content defined for this status (e.g. 204 No Content) — nothing to validate
       response)))
 
@@ -101,7 +117,7 @@
                             {:type :s-exp.legba.response/invalid-header
                              :schema headers-schema
                              :errors [{:message (format "Required header '%s' is missing" header-name)}]
-                             :response response})))
+                             :response (error-response response opts)})))
           (when-let [errors (schema/validate schema (get header-schema "schema")
                                              ;; multiple values of a header
                                              ;; are combined as a comma
@@ -115,16 +131,8 @@
                             {:type :s-exp.legba.response/invalid-header
                              :schema headers-schema
                              :errors errors
-                             :response response})))))))
+                             :response (error-response response opts)})))))))
   response)
-
-(defn encode-body
-  "Encodes `response` collection body to a JSON string when its content-type is
-  json. Other bodies (strings, streams, files) are left untouched"
-  [{:as response :keys [body headers]}]
-  (cond-> response
-    (and (coll? body) (json/json-content-type? (content-type headers)))
-    (assoc :body (json/clj->json-str body))))
 
 (defn validate
   "Performs validation of RING response map"

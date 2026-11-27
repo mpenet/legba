@@ -1043,3 +1043,17 @@
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Missing handlers"
                           (l/routing-handler {} spec opts))
         "path item $ref operations are covered")))
+
+(deftest invalid-response-ex-data-test
+  (let [h (l/routing-handler* (assoc (into {}
+                                           (map (fn [coords] [coords (fn [_] {:status 200})]))
+                                           (keys (oas/schema->routes-schema
+                                                  (oas/read-schema "classpath://schema/oas/3.1/bodies.json"))))
+                                     [:get "/ranged"] (fn [_] {:status 201 :body {:b 1}}))
+                              "classpath://schema/oas/3.1/bodies.json"
+                              {:validate-response response/validate})
+        data (try (h {:request-method :get :uri "/ranged"})
+                  (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+    (is (= :s-exp.legba.response/invalid-body (:type data)))
+    (is (= "{\"b\":1}" (get-in data [:response :body]))
+        "the response in the error is encoded, ready to be sent")))
