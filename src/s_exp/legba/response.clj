@@ -3,6 +3,7 @@
   operation, and JSON encoding of response bodies"
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
+            [s-exp.legba.coercion :as coercion]
             [s-exp.legba.json :as json]
             [s-exp.legba.mime-type :as mime-type]
             [s-exp.legba.openapi-schema :as schema])
@@ -101,6 +102,20 @@
       ;; no content defined for this status (e.g. 204 No Content) — nothing to validate
       response)))
 
+(defn- header-value
+  "Returns response header value `v` for validation against `header-schema`:
+  multiple values are combined as a comma separated list, split again for
+  array schemas, and converted to the json types of the schema"
+  [openapi-schema header-schema v]
+  (let [v (cond->> v
+            (sequential? v)
+            (str/join ","))]
+    (coercion/coerce openapi-schema
+                     header-schema
+                     (cond-> v
+                       (contains? (coercion/schema-types openapi-schema header-schema) "array")
+                       (str/split #",")))))
+
 (defn validate-response-headers
   "Performs validation of response headers"
   [{:as response :keys [status headers] :or {status 200}}
@@ -119,13 +134,10 @@
                              :errors [{:message (format "Required header '%s' is missing" header-name)}]
                              :response (error-response response opts)})))
           (when-let [errors (schema/validate schema (get header-schema "schema")
-                                             ;; multiple values of a header
-                                             ;; are combined as a comma
-                                             ;; separated list
                                              (json/clj->json-node
-                                              (cond->> header-val
-                                                (sequential? header-val)
-                                                (str/join ",")))
+                                              (header-value (:openapi-schema schema)
+                                                            (get header-schema "schema")
+                                                            header-val))
                                              opts)]
             (throw (ex-info (format "Invalid Response Header: %s" header-name)
                             {:type :s-exp.legba.response/invalid-header

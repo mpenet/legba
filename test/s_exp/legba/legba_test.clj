@@ -1057,3 +1057,20 @@
     (is (= :s-exp.legba.response/invalid-body (:type data)))
     (is (= "{\"b\":1}" (get-in data [:response :body]))
         "the response in the error is encoded, ready to be sent")))
+
+(deftest strict-json-body-types-test
+  (let [response (atom nil)
+        h (test-routing-handler {[:get "/items"] (fn [_] @response)}
+                                "classpath://schema/oas/3.1/store.json"
+                                {:validate-response response/validate})
+        item {:id item-id :name "foo" :value 1.0}]
+    (is (= 400 (:status (h {:request-method :post
+                            :uri "/items"
+                            :headers {"content-type" "application/json"}
+                            :body (input-stream "{\"name\":\"x\",\"value\":\"1.5\"}")})))
+        "a json string is not a number")
+    (reset! response {:status 200 :body [item]})
+    (is (= 200 (:status (h {:request-method :get :uri "/items"}))))
+    (reset! response {:status 200 :body item})
+    (is (= 500 (:status (h {:request-method :get :uri "/items"})))
+        "an object is not an array")))

@@ -4,6 +4,7 @@
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
             [ring.middleware.multipart-params :as ring-multipart]
+            [s-exp.legba.coercion :as coercion]
             [s-exp.legba.json :as json]
             [s-exp.legba.mime-type :as mime-type]
             [s-exp.legba.openapi-schema :as schema])
@@ -68,21 +69,6 @@
   [param]
   (get param "explode" (= "form" (param-style param))))
 
-(defn- resolve-value-schema
-  "Returns `value-schema`, following a local top level $ref"
-  [openapi-schema value-schema]
-  (try
-    (schema/resolve-ref openapi-schema value-schema)
-    (catch clojure.lang.ExceptionInfo _
-      value-schema)))
-
-(defn- of-type?
-  "Returns true if json `value-schema` type is or includes `t`"
-  [value-schema t]
-  (let [schema-type (get value-schema "type")]
-    (or (= t schema-type)
-        (and (sequential? schema-type) (some #{t} schema-type)))))
-
 (defn- object-query-param-value
   "Returns the value of object query parameter `param` from `query-params` as a
   map, as per the parameter style and explode properties, or nil if absent:
@@ -134,8 +120,9 @@
   can"
   [openapi-schema {:as param :strs [in]}]
   (let [[value-schema media-type] (param-value-schema param)
-        value-schema (resolve-value-schema openapi-schema value-schema)
-        object (and (nil? media-type) (of-type? value-schema "object"))
+        value-schema (coercion/resolve-schema openapi-schema value-schema)
+        object (and (nil? media-type)
+                    (contains? (coercion/schema-types openapi-schema value-schema) "object"))
         style (param-style param)]
     (cond
       (#{"label" "matrix"} style)
@@ -169,11 +156,24 @@
                               error)
                       {:pointer (:json-pointer (meta param))})))
 
+(defn- param-coercer
+  "Returns a fn turning values of parameter `param` into the json types of its
+  schema, splitting array values as per its style, or nil for parameters
+  defined with content"
+  [openapi-schema param]
+  (let [[value-schema media-type] (param-value-schema param)]
+    (when (and value-schema (nil? media-type))
+      (let [coerce (coercion/coercer openapi-schema value-schema)]
+        (if (contains? (coercion/schema-types openapi-schema value-schema) "array")
+          #(coerce (array-param-value % param))
+          coerce)))))
+
 (defn- validate-params
   "Validates `params`, a map of parameter name -> parameter object, against
-  values returned by `(param-val request param-name param)`. `in` is the parameters
-  location (\"query\", \"cookie\", ...) used in error types and messages"
-  [request schema params param-val in opts]
+  values returned by `(param-val request param-name param)`. `coercers` maps
+  parameter names to their `param-coercer`. `in` is the parameters location
+  (\"query\", \"cookie\", ...) used in error types and messages"
+  [request schema params coercers param-val in opts]
   (doseq [[param-name {:as param-schema :strs [required]}] params
           :let [v (param-val request param-name param-schema)
                 missing (= :s-exp.legba.request/missing v)]]
@@ -186,12 +186,11 @@
                        :schema param-schema}))
       (not missing)
       (let [[value-schema media-type] (param-value-schema param-schema)
-            v (cond-> v
-                (and value-schema
-                     (nil? media-type)
-                     (-> (resolve-value-schema (:openapi-schema schema) value-schema)
-                         (of-type? "array")))
-                (array-param-value param-schema))
+            ;; values are strings, they are converted to the json types of
+            ;; their schema for validation
+            v (if-let [coerce (get coercers param-name)]
+                (coerce v)
+                v)
             [node parse-error] (param-json-node v media-type)]
         (when-let [errors (cond
                             parse-error
@@ -209,9 +208,10 @@
   `validate-params`, or nil when there are no `params`"
   [schema params param-val in opts]
   (when params
-    (fn [request]
-      (validate-params request schema params param-val in opts)
-      request)))
+    (let [coercers (update-vals params #(param-coercer (:openapi-schema schema) %))]
+      (fn [request]
+        (validate-params request schema params coercers param-val in opts)
+        request))))
 
 (defn- run-validator
   "Returns `request` validated by `validator`, if any"
@@ -226,9 +226,11 @@
         ;; param-name -> schema properties, of object params
         object-params (into {}
                             (keep (fn [[param-name param]]
-                                    (let [value-schema (some->> (first (param-value-schema param))
-                                                                (resolve-value-schema (:openapi-schema schema)))]
-                                      (when (and (of-type? value-schema "object")
+                                    (let [openapi-schema (:openapi-schema schema)
+                                          value-schema (some->> (first (param-value-schema param))
+                                                                (coercion/resolve-schema openapi-schema))]
+                                      (when (and (contains? (coercion/schema-types openapi-schema value-schema)
+                                                            "object")
                                                  (not (contains? param "content")))
                                         [param-name (get value-schema "properties")]))))
                             params)]
@@ -328,19 +330,21 @@
                                  :detail (.getOriginalMessage e)}]})))))
 
 (defn- multipart-params->json-node
-  "Returns `multipart-params` as a JsonNode for validation. Uploaded files are
-  turned into their filename, as file content cannot be validated"
-  [multipart-params]
+  "Returns `multipart-params` as a JsonNode for validation against
+  `body-schema`. Uploaded files are turned into their filename, as file content
+  cannot be validated, and fields to the json types of their schema"
+  [openapi-schema body-schema multipart-params]
   (let [file->str (fn [v]
                     (if (and (map? v) (contains? v :filename))
                       (str (:filename v))
                       v))]
-    (json/clj->json-node
-     (update-vals multipart-params
-                  (fn [v]
-                    (if (sequential? v)
-                      (mapv file->str v)
-                      (file->str v)))))))
+    (->> (update-vals multipart-params
+                      (fn [v]
+                        (if (sequential? v)
+                          (mapv file->str v)
+                          (file->str v))))
+         (coercion/coerce openapi-schema body-schema)
+         json/clj->json-node)))
 
 (defn- non-empty-body
   "Returns `body` stream, or nil if it is empty. The stream is peeked and
@@ -420,8 +424,12 @@
                   json-bytes (when json-body (body-bytes body))
                   body (cond
                          json-body (read-json-body json-bytes body-schema)
-                         multipart-body (multipart-params->json-node (:multipart-params request))
-                         form-body (json/clj->json-node (:form-params request))
+                         multipart-body (multipart-params->json-node (:openapi-schema schema)
+                                                                     body-schema
+                                                                     (:multipart-params request))
+                         form-body (->> (:form-params request)
+                                        (coercion/coerce (:openapi-schema schema) body-schema)
+                                        json/clj->json-node)
                          :else body)]
               (when-let [errors (when (and body-schema (or json-body multipart-body form-body))
                                   (schema/validate schema

@@ -206,6 +206,11 @@ allow path params matching for validation.
 `:cookies` is already present on the request) to allow cookie params
 validation.
 
+* Parameter, response header and form field values are strings, they are
+converted to the json types of their schemas (ex: `"5"` to `5` for an integer
+schema) for validation, handlers still receive the original values. JSON
+bodies are validated strictly, as is.
+
 * Parameters serialization styles supported are `simple` (path and header),
 `form` (query and cookie), `spaceDelimited` and `pipeDelimited` (query arrays)
 and `deepObject` (query objects). Object parameters are only supported in query,
