@@ -1,0 +1,63 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Refs", "version": "1.0.0"},
+  "components": {
+    "schemas": {
+      "Thing": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}}
+      }
+    },
+    "parameters": {
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": true,
+        "schema": {"type": "integer"}
+      },
+      "ThingId": {
+        "name": "thingId",
+        "in": "path",
+        "required": true,
+        "schema": {"type": "string", "format": "uuid"}
+      }
+    },
+    "requestBodies": {
+      "Thing": {"$ref": "#/components/requestBodies/ThingBody"},
+      "ThingBody": {
+        "required": true,
+        "content": {
+          "application/json": {"schema": {"$ref": "#/components/schemas/Thing"}}
+        }
+      }
+    },
+    "headers": {
+      "RateLimit": {
+        "required": true,
+        "schema": {"type": "integer"}
+      }
+    },
+    "responses": {
+      "Thing": {
+        "description": "A thing",
+        "headers": {"X-Rate-Limit": {"$ref": "#/components/headers/RateLimit"}},
+        "content": {
+          "application/json": {"schema": {"$ref": "#/components/schemas/Thing"}}
+        }
+      }
+    }
+  },
+  "paths": {
+    "/things/{thingId}": {
+      "parameters": [{"$ref": "#/components/parameters/ThingId"}],
+      "post": {
+        "parameters": [{"$ref": "#/components/parameters/Limit"}],
+        "requestBody": {"$ref": "#/components/requestBodies/Thing"},
+        "responses": {
+          "200": {"$ref": "#/components/responses/Thing"}
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 (ns s-exp.legba.openapi-schema
-  (:require [exoscale.ex :as ex]
+  (:require [clojure.string :as str]
+            [exoscale.ex :as ex]
             [s-exp.legba.json :as json]
             [s-exp.legba.json-pointer :as json-pointer]
             [s-exp.legba.json-schema :as json-schema])
@@ -26,6 +27,53 @@
               [method sub-schema] methods
               :when (#{"delete" "get" "head" "options" "patch" "post" "put" "trace"} method)]
           {[(keyword method) path] sub-schema})))
+
+(defn- decode-fragment
+  "Percent-decodes a URI fragment, leaving `+` untouched"
+  [^String fragment]
+  (java.net.URLDecoder/decode (str/replace fragment "+" "%2B") "UTF-8"))
+
+(defn resolve-ref
+  "Follows local `$ref`s (`#/...`) from `node` to the referenced node within
+  `openapi-schema`. Returns `node` as is when it is not a Reference Object.
+  Throws on non local, unresolvable or circular references."
+  [openapi-schema node]
+  (loop [node node
+         seen #{}]
+    (if-let [ref (when (map? node) (get node "$ref"))]
+      (let [target (when (and (str/starts-with? ref "#")
+                              (not (contains? seen ref)))
+                     (json-pointer/query openapi-schema
+                                         (decode-fragment (subs ref 1))))]
+        (when-not target
+          (ex/ex-incorrect! (format "Cannot resolve $ref %s" ref)
+                            {:ref ref
+                             :pointer (:json-pointer (meta node))}))
+        (recur target (conj seen ref)))
+      node)))
+
+(defn- update-existing
+  [m k f]
+  (cond-> m
+    (contains? m k)
+    (update k f)))
+
+(defn resolve-operation-refs
+  "Resolves the Reference Objects of an operation `sub-schema`: parameters,
+  requestBody, responses and response headers"
+  [openapi-schema sub-schema]
+  (let [resolve-ref #(resolve-ref openapi-schema %)
+        resolve-all (fn [xs] (into (empty xs) (map resolve-ref) xs))]
+    (-> sub-schema
+        (update-existing "parameters" resolve-all)
+        (update-existing "requestBody" resolve-ref)
+        (update-existing "responses"
+                         (fn [responses]
+                           (update-vals responses
+                                        (fn [response]
+                                          (-> (resolve-ref response)
+                                              (update-existing "headers"
+                                                               #(update-vals % resolve-ref))))))))))
 
 (def schema-registry-config
   "Default reusable `SchemaRegistryConfig` instance.

@@ -450,3 +450,67 @@
                           {})
           {:keys [status]} (h req)]
       (is (= 400 status)))))
+
+(deftest ref-resolution-test
+  (let [response (atom {:status 200
+                        :headers {"content-type" "application/json"
+                                  "X-Rate-Limit" "10"}
+                        :body {:name "foo"}})
+        h (l/routing-handler {[:post "/things/{thingId}"] (fn [_] @response)}
+                             "classpath://schema/oas/3.1/refs.json")
+        req (fn [& {:keys [thing-id query-string body]
+                    :or {thing-id item-id
+                         query-string "limit=1"
+                         body "{\"name\":\"foo\"}"}}]
+              (cond-> {:request-method :post
+                       :uri (str "/things/" thing-id)
+                       :query-string query-string
+                       :headers {"content-type" "application/json"}}
+                body (assoc :body (input-stream body))))
+        problem-type (fn [r] (get-in (read-body-as-edn r) [:body "type"]))]
+    (is (= 200 (:status (h (req)))) "valid request against $ref'd objects")
+    (is (= "#/http-problem-types/request-invalid-path-parameters"
+           (problem-type (h (req :thing-id "not-a-uuid"))))
+        "path-level parameter $ref")
+    (is (= "#/http-problem-types/request-missing-query-parameter"
+           (problem-type (h (req :query-string nil))))
+        "operation-level parameter $ref")
+    (is (= "#/http-problem-types/request-invalid-body"
+           (problem-type (h (req :body "{}"))))
+        "chained requestBody $ref, body schema $ref")
+    (is (= "#/http-problem-types/request-missing-body"
+           (problem-type (h (req :body nil))))
+        "required flag read from $ref'd requestBody")
+    (reset! response {:status 200
+                      :headers {"content-type" "application/json"
+                                "X-Rate-Limit" "10"}
+                      :body {}})
+    (is (= "#/http-problem-types/response-invalid-body"
+           (problem-type (h (req))))
+        "response $ref")
+    (reset! response {:status 200
+                      :headers {"content-type" "application/json"}
+                      :body {:name "foo"}})
+    (is (= "#/http-problem-types/response-invalid-header"
+           (problem-type (h (req))))
+        "response header $ref")))
+
+(deftest resolve-ref-test
+  (let [doc (jp/annotate-tree
+             {"components" {"parameters" {"A" {"name" "a"}
+                                          "B" {"$ref" "#/components/parameters/A"}
+                                          "a b" {"name" "ab"}
+                                          "Loop" {"$ref" "#/components/parameters/Loop"}}}})]
+    (is (= {"name" "x"} (oas/resolve-ref doc {"name" "x"})) "non ref is returned as is")
+    (is (= {"name" "a"} (oas/resolve-ref doc {"$ref" "#/components/parameters/B"})) "chained ref")
+    (is (= "/components/parameters/A"
+           (:json-pointer (meta (oas/resolve-ref doc {"$ref" "#/components/parameters/A"}))))
+        "resolved node keeps its own json-pointer")
+    (is (= {"name" "ab"} (oas/resolve-ref doc {"$ref" "#/components/parameters/a%20b"}))
+        "percent-encoded fragment")
+    (doseq [ref ["#/components/parameters/Nope"
+                 "#/components/parameters/Loop"
+                 "other.json#/components/parameters/A"]]
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Cannot resolve \$ref"
+                            (oas/resolve-ref doc {"$ref" ref}))
+          ref))))

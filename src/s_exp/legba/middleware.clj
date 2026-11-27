@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [exoscale.ex :as ex]
             [jsonista.core :as json]
+            [s-exp.legba.openapi-schema :as schema]
             [s-exp.legba.request :as request]
             [s-exp.legba.response :as response]))
 
@@ -12,9 +13,14 @@
   options:, such as including the validation schema with each
   request (`include-schema`)."
   [handler schema method path {:as opts :keys [include-schema]}]
-  (let [path-schema (get-in schema [:openapi-schema "paths" path])
-        path-parameters (select-keys path-schema ["parameters"])
-        sub-schema (cond-> (get path-schema (name method))
+  (let [openapi-schema (:openapi-schema schema)
+        path-schema (get-in openapi-schema ["paths" path])
+        path-parameters (schema/resolve-operation-refs
+                         openapi-schema
+                         (select-keys path-schema ["parameters"]))
+        sub-schema (cond-> (schema/resolve-operation-refs
+                            openapi-schema
+                            (get path-schema (name method)))
                      (seq path-parameters)
                      ;; we could have validation at the path level, before the method scope
                      (assoc :path-parameters path-parameters))]
