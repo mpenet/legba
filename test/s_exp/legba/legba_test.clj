@@ -930,3 +930,9 @@
         status (fn [qs] (:status (h {:request-method :get :uri "/names" :query-string qs})))]
     (is (= 200 (status "page%2Fsize=10")))
     (is (= 400 (status "page%2Fsize=x")) "names containing / are looked up as is")))
+
+(deftest multipart-content-type-test
+  (is (json/multipart-content-type? "multipart/form-data; boundary=x"))
+  (is (json/multipart-content-type? "multipart/form-data ; boundary=x"))
+  (is (json/form-urlencoded-content-type? "application/x-www-form-urlencoded ; charset=utf-8"))
+  (is (not (json/multipart-content-type? "multipart/form-datax"))))
