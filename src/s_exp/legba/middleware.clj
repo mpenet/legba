@@ -10,7 +10,7 @@
   "Middleware that wraps a standard RING handler with OpenAPI request and response validation.
   Validates both the incoming request and outgoing response according to the
   provided `schema`, for the specified HTTP `method` and `path`. Additional
-  options:, such as including the validation schema with each
+  options, such as including the validation schema with each
   request (`include-schema`)."
   [handler schema method path {:as opts :keys [include-schema]}]
   (let [openapi-schema (:openapi-schema schema)
@@ -93,7 +93,7 @@
   (problem-response 500 e opts))
 
 (defn wrap-error-response-fn
-  [handler req {:as opts}]
+  [handler req opts]
   (ex/try+
     (handler req)
     #_{:clj-kondo/ignore [:unresolved-symbol]}

@@ -66,16 +66,15 @@
                  (schema/read-schema-str schema-src opts)
                  (schema/read-schema schema-src opts))
         paths (keys (schema/schema->routes-schema schema))]
-    (reduce (-> (fn [m [method path :as coords]]
-                  (assoc m
-                         coords
-                         (fn validation-middleware [handler]
-                           (let [h (m/wrap-validation handler schema method path opts)]
-                             (vary-meta (ring-params/wrap-params
-                                         (fn [request]
-                                           (h (ring-cookies/cookies-request request))))
-                                        merge (meta h)))))))
-
+    (reduce (fn [m [method path :as coords]]
+              (assoc m
+                     coords
+                     (fn validation-middleware [handler]
+                       (let [h (m/wrap-validation handler schema method path opts)]
+                         (vary-meta (ring-params/wrap-params
+                                     (fn [request]
+                                       (h (ring-cookies/cookies-request request))))
+                                    merge (meta h))))))
             {}
             paths)))
 
@@ -106,17 +105,17 @@
   (let [opts (merge default-options opts)
         middlewares* (middlewares schema-src opts)
         _ (ensure-route-coverage! routes middlewares*)]
-    (reduce (-> (fn [m [coords middleware]]
-                  (if-let [handler (get routes coords)]
-                    (assoc m coords (middleware handler))
-                    m)))
+    (reduce (fn [m [coords middleware]]
+              (if-let [handler (get routes coords)]
+                (assoc m coords (middleware handler))
+                m))
             {}
             middlewares*)))
 
 (defn routing-handler*
   "Takes a map of routes as [method path] -> ring-handler, turns them into a map
   of routes to openapi handlers then creates a handler that will dispatch on the
-  appropriate openapi handler from a potential router match. If not match is
+  appropriate openapi handler from a potential router match. If no match is
   found, returns `not-found-response`.
 
   Options:
@@ -138,9 +137,7 @@
   * `:validate-response` - function of `response`, `schema`, `sub-schema` and
   `opts` returning the response to send. Defaults to a function returning the
   response unvalidated, `s-exp.legba.response/validate` validates the response
-  and throws on invalid responses
-
-  throw and assocs the error on the ring response as response-validation-error.  "
+  and throws on invalid responses"
   [routes schema-src & {:as opts}]
   (let [{:as opts :keys [not-found-response path-params-key]}
         (merge default-options opts)
@@ -166,4 +163,3 @@
         (m/wrap-error-response opts))))
 
 (ex/derive :s-exp.legba/invalid :exoscale.ex/incorrect)
-(ex/derive :s-exp.legba/handler-undefined :exoscale.ex/fault)
