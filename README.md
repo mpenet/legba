@@ -146,6 +146,13 @@ There's also an extra argument with options:
   
 * `:query-string-params-key` - where to find the decoded query-string
   parameters - defaults to `:query-params`
+
+* `:read-request-json-body` - when true (default), json request bodies are
+  decoded to clj data for the handler, otherwise the handler receives them as an
+  InputStream
+
+* `:write-response-json-body` - when true (default), collection response
+  bodies with a json content-type are encoded to JSON strings
   
 * `:validation-result` - function that controls how to turn
   `com.networknt.schema.ValidationResult` into a clj -> json response. Defaults

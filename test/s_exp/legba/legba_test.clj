@@ -852,7 +852,7 @@
   (let [{:keys [seen handler]} (bodies-handler)
         file {:filename "a.bin"
               :content-type "application/octet-stream"
-              :tempfile (java.io.File/createTempFile "legba" ".bin")
+              :tempfile (doto (java.io.File/createTempFile "legba" ".bin") .deleteOnExit)
               :size 0}
         post (fn [params]
                (let [{:keys [status body]} (read-body-as-edn
