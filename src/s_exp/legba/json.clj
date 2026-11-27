@@ -156,10 +156,11 @@
   (.valueToTree ^ObjectMapper json-mapper-default x))
 
 (defn json-content-type?
-  "Returns true if `content-type` is `application/json`"
+  "Returns true if `content-type` is `application/json` or a `+json`
+  structured syntax suffix type (ex: `application/problem+json`)"
   [content-type]
   (some->> content-type
-           (re-find #"(?i)application/json(:?[;]|$)")))
+           (re-find #"(?i)application/(?:[a-z0-9!#$&^_.\-]+\+)?json\s*(?:;|$)")))
 
 (def yaml-mapper
   (YAMLMapper.))

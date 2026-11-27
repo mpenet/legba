@@ -299,6 +299,10 @@
   (is (json/json-content-type? "charset=utf8;application/json"))
   (is (json/json-content-type? "application/json;charset=utf8;"))
   (is (not (json/json-content-type? "application/jsonp")))
+  (is (json/json-content-type? "application/problem+json"))
+  (is (json/json-content-type? "application/vnd.api+json; charset=utf-8"))
+  (is (not (json/json-content-type? "application/json:")))
+  (is (not (json/json-content-type? "application/problem+jsonp")))
   (is (not (json/json-content-type? nil))))
 
 (deftest mime-type-matching-test
