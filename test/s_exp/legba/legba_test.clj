@@ -743,3 +743,14 @@
     (is (= invalid (call "filter=nope")) "malformed json content param")
     (is (= [200 nil] (call "raw=ab")) "non json content param validated as a string")
     (is (= invalid (call "raw=abc")))))
+
+(deftest mime-type-specificity-test
+  (let [content {"content" {"*/*" {"schema" :any}
+                            "application/*" {"schema" :application}
+                            "application/json" {"schema" :json}}}]
+    (is (= :json (mime-type/match-schema-mime-type content "application/json")))
+    (is (= :json (mime-type/match-schema-mime-type content "application/json; charset=utf-8")))
+    (is (= :application (mime-type/match-schema-mime-type content "application/xml")))
+    (is (= :any (mime-type/match-schema-mime-type content "text/plain"))))
+  (is (mime-type/match-mime-type? "application/json" "Application/JSON"))
+  (is (mime-type/match-mime-type? "Application/*" "application/xml")))

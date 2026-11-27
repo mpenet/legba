@@ -1,10 +1,12 @@
-(ns s-exp.legba.mime-type)
+(ns s-exp.legba.mime-type
+  (:require [clojure.string :as str]))
 
 (defn- parse-mime-type
   [s]
   (some->> s
            (re-find #"(?i)([a-z0-9\+\-\.\*]+)\/([a-z0-9\+\-\.\*]+)")
-           next))
+           next
+           (map str/lower-case)))
 
 (def ^:private memo-parse-mime-type
   (memoize parse-mime-type))
@@ -21,12 +23,23 @@
              (or (= "*" ptn-mime-val)
                  (= mime-val ptn-mime-val))))))
 
+(defn- specificity
+  "Ranks `mime-type-ptn`: media types first, then subtype wildcards (ex:
+  `application/*`), then full wildcards"
+  [mime-type-ptn]
+  (let [[ptn-mime-ns ptn-mime-val] (memo-parse-mime-type mime-type-ptn)]
+    (cond
+      (or (nil? ptn-mime-ns) (= "*" ptn-mime-ns)) 0
+      (= "*" ptn-mime-val) 1
+      :else 2)))
+
 (defn match-schema-mime-type
-  "Matches `content-type` with `schema`, return resulting `sub-schema`"
+  "Matches `content-type` with `schema`, return resulting `sub-schema`. The most
+  specific matching media type wins"
   [schema content-type]
-  (let [schema-mime-types (get schema "content")]
-    (reduce (fn [_ [schema-mime-type-key schema-mime-type-val]]
-              (when (match-mime-type? schema-mime-type-key content-type)
-                (reduced (get schema-mime-type-val "schema"))))
-            nil
-            schema-mime-types)))
+  (when-let [matches (seq (filter (fn [[schema-mime-type-key _]]
+                                    (match-mime-type? schema-mime-type-key content-type))
+                                  (get schema "content")))]
+    (-> (apply max-key (comp specificity key) matches)
+        val
+        (get "schema"))))
