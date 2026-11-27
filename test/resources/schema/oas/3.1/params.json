@@ -1,15 +1,78 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "Params", "version": "1.0.0"},
+  "info": {
+    "title": "Params",
+    "version": "1.0.0"
+  },
   "paths": {
     "/search": {
       "get": {
         "parameters": [
-          {"name": "tags", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}},
-          {"name": "limit", "in": "query", "schema": {"type": "integer"}},
-          {"name": "q", "in": "query", "schema": {"type": "string"}}
+          {
+            "name": "tags",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
-        "responses": {"200": {"description": "ok"}}
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/headers": {
+      "get": {
+        "parameters": [
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Count",
+            "in": "header",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
       }
     }
   }

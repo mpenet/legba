@@ -653,3 +653,19 @@
     (is (= [500 "#/http-problem-types/response-invalid-body"] (ranged 202 {:a 1}))
         "range schema is applied")
     (is (= [404 {"c" 1}] (ranged 404 {:c 1})) "default when no exact or range status")))
+
+(deftest header-params-test
+  (let [h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})
+                              [:get "/headers"] (fn [_] {:status 200})}
+                             "classpath://schema/oas/3.1/params.json")
+        call (fn [headers]
+               (let [{:keys [status body]} (read-body-as-edn
+                                            (h {:request-method :get :uri "/headers" :headers headers}))]
+                 [status (get body "type")]))]
+    (is (= [200 nil] (call {"x-request-id" item-id})) "Accept header param is ignored")
+    (is (= [200 nil] (call {"x-request-id" item-id "x-count" "3"})))
+    (is (= [400 "#/http-problem-types/request-missing-header-parameter"] (call {})))
+    (is (= [400 "#/http-problem-types/request-invalid-header-parameters"]
+           (call {"x-request-id" "nope"})))
+    (is (= [400 "#/http-problem-types/request-invalid-header-parameters"]
+           (call {"x-request-id" item-id "x-count" "x"})))))

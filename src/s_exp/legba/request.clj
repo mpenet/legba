@@ -1,5 +1,6 @@
 (ns s-exp.legba.request
-  (:require [exoscale.ex :as ex]
+  (:require [clojure.string :as str]
+            [exoscale.ex :as ex]
             [s-exp.legba.json :as json]
             [s-exp.legba.mime-type :as mime-type]
             [s-exp.legba.openapi-schema :as schema])
@@ -29,56 +30,78 @@
   "Matches `param-type` for \"cookie\""
   (match->params-schema-fn "cookie"))
 
+(def header-params-schema
+  "Matches `param-type` for \"header\""
+  (match->params-schema-fn "header"))
+
+(defn- validate-params
+  "Validates `params`, a map of parameter name -> parameter object, against
+  values returned by `(param-val request param-name)`. `in` is the parameters
+  location (\"query\", \"cookie\", ...) used in error types and messages"
+  [request schema params param-val in opts]
+  (doseq [[param-name {:as param-schema :strs [required]}] params
+          :let [v (param-val request param-name)
+                missing (= :s-exp.legba.request/missing v)]]
+    (cond
+      (and required missing)
+      (throw (ex-info (format "Missing Required %s Parameter" (str/capitalize in))
+                      {:type (keyword "s-exp.legba.request" (str "missing-" in "-parameter"))
+                       :errors [{:pointer (-> param-schema meta :json-pointer)
+                                 :detail (format "required %s parameter missing" in)}]
+                       :schema param-schema}))
+      (not missing)
+      (when-let [errors (schema/validate schema
+                                         (get param-schema "schema")
+                                         (json/clj->json-node (or v ""))
+                                         opts)]
+        (throw (ex-info (format "Invalid %s Parameters" (str/capitalize in))
+                        {:type (keyword "s-exp.legba.request" (str "invalid-" in "-parameters"))
+                         :schema params
+                         :errors errors}))))))
+
 (defn validate-query-params
   "Performs eventual validation of \"parameters\" of type \"query\""
   [request schema sub-schema {:as opts :keys [query-string-params-key]}]
-  (when-let [m-query-params (query-params-schema sub-schema)]
-    (doseq [[schema-key {:as query-schema :strs [required]}] m-query-params
-            :let [param-val (get-in request [query-string-params-key (name schema-key)]
-                                    :s-exp.legba.request/missing)
-                  missing (= :s-exp.legba.request/missing param-val)]]
-      (cond
-        (and required missing)
-        (throw (ex-info "Missing Required Query Parameter"
-                        {:type :s-exp.legba.request/missing-query-parameter
-                         :errors [{:pointer (-> query-schema meta :json-pointer)
-                                   :detail "required query parameter missing"}]
-                         :schema query-schema}))
-        (not missing)
-        (when-let [errors (schema/validate schema
-                                           (get query-schema "schema")
-                                           (json/clj->json-node (or param-val ""))
-                                           opts)]
-          (throw (ex-info "Invalid Query Parameters"
-                          {:type :s-exp.legba.request/invalid-query-parameters
-                           :schema m-query-params
-                           :errors errors}))))))
+  (when-let [params (query-params-schema sub-schema)]
+    (validate-params request schema params
+                     (fn [request param-name]
+                       (get-in request [query-string-params-key (name param-name)]
+                               :s-exp.legba.request/missing))
+                     "query"
+                     opts))
   request)
 
 (defn validate-cookie-params
   "Performs eventual validation of \"parameters\" of type \"cookie\""
   [request schema sub-schema opts]
-  (when-let [m-cookie-params (cookie-params-schema sub-schema)]
-    (doseq [[schema-key {:as cookie-schema :strs [required]}] m-cookie-params
-            :let [param-val (get-in request [:cookies schema-key]
-                                    :s-exp.legba.request/missing)
-                  missing (= :s-exp.legba.request/missing param-val)]]
-      (cond
-        (and required missing)
-        (throw (ex-info "Missing Required Cookie Parameter"
-                        {:type :s-exp.legba.request/missing-cookie-parameter
-                         :errors [{:pointer (-> cookie-schema meta :json-pointer)
-                                   :detail "required cookie parameter missing"}]
-                         :schema cookie-schema}))
-        (not missing)
-        (when-let [errors (schema/validate schema
-                                           (get cookie-schema "schema")
-                                           (json/clj->json-node (or param-val ""))
-                                           opts)]
-          (throw (ex-info "Invalid Cookie Parameters"
-                          {:type :s-exp.legba.request/invalid-cookie-parameters
-                           :schema m-cookie-params
-                           :errors errors}))))))
+  (when-let [params (cookie-params-schema sub-schema)]
+    (validate-params request schema params
+                     (fn [request param-name]
+                       (get-in request [:cookies param-name]
+                               :s-exp.legba.request/missing))
+                     "cookie"
+                     opts))
+  request)
+
+(def ^:private ignored-header-params
+  "Header parameters the OpenAPI spec says must be ignored"
+  #{"accept" "content-type" "authorization"})
+
+(defn validate-header-params
+  "Performs eventual validation of \"parameters\" of type \"header\""
+  [request schema sub-schema opts]
+  (when-let [params (some->> (header-params-schema sub-schema)
+                             (remove (fn [[param-name _]]
+                                       (contains? ignored-header-params
+                                                  (str/lower-case (name param-name)))))
+                             (into {})
+                             not-empty)]
+    (validate-params request schema params
+                     (fn [request param-name]
+                       (get-in request [:headers (str/lower-case (name param-name))]
+                               :s-exp.legba.request/missing))
+                     "header"
+                     opts))
   request)
 
 (defn validate-method-params
@@ -194,6 +217,7 @@
       (validate-path-params schema sub-schema opts)
       (validate-method-params schema sub-schema opts)
       (validate-query-params schema sub-schema opts)
+      (validate-header-params schema sub-schema opts)
       (validate-cookie-params schema sub-schema opts)
       (validate-body schema sub-schema opts)))
 
@@ -205,8 +229,10 @@
        :s-exp.legba.request/invalid-path-parameters
        :s-exp.legba.request/invalid-query-parameters
        :s-exp.legba.request/invalid-cookie-parameters
+       :s-exp.legba.request/invalid-header-parameters
        :s-exp.legba.request/invalid-content-type
        :s-exp.legba.request/missing-body
        :s-exp.legba.request/missing-cookie-parameter
+       :s-exp.legba.request/missing-header-parameter
        :s-exp.legba.request/missing-query-parameter])
 (ex/derive :s-exp.legba.request/invalid :s-exp.legba/invalid)
