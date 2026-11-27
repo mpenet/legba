@@ -35,6 +35,12 @@
         }
       }
     },
+    "/binary": {
+      "post": {
+        "requestBody": {"content": {"application/octet-stream": {}}},
+        "responses": {"200": {"description": "ok", "content": {"text/plain": {}}}}
+      }
+    },
     "/health": {
       "get": {
         "responses": {"200": {"description": "ok", "content": {"text/plain": {"schema": {"type": "string", "maxLength": 3}}}}}

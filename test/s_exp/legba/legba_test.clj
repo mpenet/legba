@@ -564,7 +564,10 @@
                                   [:post "/json"] record
                                   [:post "/form"] record
                                   [:get "/health"] (fn [request] ((:health-response opts) request))
-                                  [:get "/ranged"] (fn [request] ((:ranged-response opts) request))}
+                                  [:get "/ranged"] (fn [request] ((:ranged-response opts) request))
+                                  [:post "/binary"] (fn [_] {:status 200
+                                                             :headers {"content-type" "text/plain"}
+                                                             :body "ok"})}
                                  "classpath://schema/oas/3.1/bodies.json"
                                  (merge {:validate-response response/validate} opts))}))
 
@@ -754,3 +757,12 @@
     (is (= :any (mime-type/match-schema-mime-type content "text/plain"))))
   (is (mime-type/match-mime-type? "application/json" "Application/JSON"))
   (is (mime-type/match-mime-type? "Application/*" "application/xml")))
+
+(deftest media-type-without-schema-test
+  (let [{:keys [handler]} (bodies-handler)]
+    (is (= {:status 200 :body "ok"}
+           (select-keys (handler {:request-method :post
+                                  :uri "/binary"
+                                  :headers {"content-type" "application/octet-stream"}
+                                  :body (input-stream "bytes")})
+                        [:status :body])))))

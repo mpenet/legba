@@ -175,7 +175,7 @@
                                        :detail "required request body missing"}]
                              :schema req-body-schema}))
             request)
-          (if-let [body-schema (mime-type/match-schema-mime-type req-body-schema
+          (if-let [media-type-object (mime-type/match-media-type req-body-schema
                                                                  content-type)]
             ;; we must ensure we don't force double parsing of the input json, if
             ;; content-type is json we load into jsonnode and pass it along to
@@ -184,14 +184,15 @@
             ;; Ring parses fields into :multipart-params/:form-params, so we
             ;; convert that map to a JsonNode for schema validation.
             ;; Other content types are not validated and the body is left untouched.
-            (let [json-body (json/json-content-type? content-type)
+            (let [body-schema (get media-type-object "schema")
+                  json-body (json/json-content-type? content-type)
                   body-str (when json-body (slurp body))
                   body (cond
                          json-body (read-json-body body-str body-schema)
                          multipart-body (json/clj->json-node (:multipart-params request))
                          form-body (json/clj->json-node (:form-params request))
                          :else body)]
-              (when-let [errors (when (or json-body multipart-body form-body)
+              (when-let [errors (when (and body-schema (or json-body multipart-body form-body))
                                   (schema/validate schema
                                                    body-schema
                                                    body

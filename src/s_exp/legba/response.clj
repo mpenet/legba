@@ -35,15 +35,16 @@
                        :schema sub-schema
                        :response response})))
     (if-let [content (get ct-schema "content")]
-      (if-let [body-schema (mime-type/match-schema-mime-type {"content" content} content-type)]
-        (let [;; if we have a json-body we convert it to jsonnode for validation,
+      (if-let [media-type-object (mime-type/match-media-type {"content" content} content-type)]
+        (let [body-schema (get media-type-object "schema")
+              ;; if we have a json-body we convert it to jsonnode for validation,
               ;; other string bodies are validated as json strings, anything else
               ;; (streams, files) is not validated
               json-body (json/json-content-type? content-type)
               body (cond
                      json-body (json/clj->json-node body)
                      (string? body) (json/clj->json-node body))]
-          (when-let [errors (when body
+          (when-let [errors (when (and body-schema body)
                               (schema/validate schema
                                                body-schema
                                                body

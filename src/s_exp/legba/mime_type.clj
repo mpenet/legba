@@ -33,13 +33,17 @@
       (= "*" ptn-mime-val) 1
       :else 2)))
 
-(defn match-schema-mime-type
-  "Matches `content-type` with `schema`, return resulting `sub-schema`. The most
-  specific matching media type wins"
+(defn match-media-type
+  "Matches `content-type` with `schema` \"content\", returns the matching Media
+  Type Object. The most specific matching media type wins"
   [schema content-type]
   (when-let [matches (seq (filter (fn [[schema-mime-type-key _]]
                                     (match-mime-type? schema-mime-type-key content-type))
                                   (get schema "content")))]
-    (-> (apply max-key (comp specificity key) matches)
-        val
-        (get "schema"))))
+    (val (apply max-key (comp specificity key) matches))))
+
+(defn match-schema-mime-type
+  "Matches `content-type` with `schema`, return resulting `sub-schema`. The most
+  specific matching media type wins"
+  [schema content-type]
+  (get (match-media-type schema content-type) "schema"))
