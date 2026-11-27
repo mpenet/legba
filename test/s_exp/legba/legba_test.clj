@@ -945,3 +945,12 @@
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Cannot resolve \$ref"
                             (oas/resolve-ref doc {"$ref" ref}))
           ref))))
+
+(deftest multi-valued-response-header-test
+  (let [h (make-handler {:headers-test-response
+                         {:status 200
+                          :headers {"content-type" "application/json"
+                                    "X-Required-Header" ["a" "b"]}
+                          :body {:ok true}}}
+                        {})]
+    (is (= 200 (:status (h {:request-method :get :uri "/headers-test"}))))))

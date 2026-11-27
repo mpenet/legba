@@ -103,7 +103,13 @@
                              :errors [{:message (format "Required header '%s' is missing" header-name)}]
                              :response response})))
           (when-let [errors (schema/validate schema (get header-schema "schema")
-                                             (json/clj->json-node header-val)
+                                             ;; multiple values of a header
+                                             ;; are combined as a comma
+                                             ;; separated list
+                                             (json/clj->json-node
+                                              (cond->> header-val
+                                                (sequential? header-val)
+                                                (str/join ",")))
                                              opts)]
             (throw (ex-info (format "Invalid Response Header: %s" header-name)
                             {:type :s-exp.legba.response/invalid-header
