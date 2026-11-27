@@ -514,3 +514,15 @@
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Cannot resolve \$ref"
                             (oas/resolve-ref doc {"$ref" ref}))
           ref))))
+
+(deftest malformed-json-body-test
+  (let [h (make-handler {})
+        {:keys [status body]} (read-body-as-edn
+                               (h {:request-method :post
+                                   :headers {"content-type" "application/json"}
+                                   :uri "/items"
+                                   :body (input-stream "{nope")}))]
+    (is (= 400 status))
+    (is (= "#/http-problem-types/request-invalid-body" (get body "type")))
+    (is (= "/paths/~1items/post/requestBody/content/application~1json/schema"
+           (get-in body ["errors" 0 "pointer"])))))

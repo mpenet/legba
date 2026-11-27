@@ -2,7 +2,8 @@
   (:require [exoscale.ex :as ex]
             [s-exp.legba.json :as json]
             [s-exp.legba.mime-type :as mime-type]
-            [s-exp.legba.openapi-schema :as schema]))
+            [s-exp.legba.openapi-schema :as schema])
+  (:import (com.fasterxml.jackson.core JsonProcessingException)))
 
 (defn- match->params-schema-fn
   "Returns a fn that will match schema \"parameters\" by `param-type`"
@@ -114,6 +115,19 @@
                            :errors errors}))))))
   request)
 
+(defn- read-json-body
+  "Parses json request `body` into a JsonNode, throws an invalid-body error if it
+  is not valid json"
+  [body body-schema]
+  (try
+    (-> body slurp json/str->json-node)
+    (catch JsonProcessingException e
+      (throw (ex-info "Invalid Request Body"
+                      {:type :s-exp.legba.request/invalid-body
+                       :schema body-schema
+                       :errors [{:pointer (-> body-schema meta :json-pointer)
+                                 :detail (.getOriginalMessage e)}]})))))
+
 (defn validate-body
   "Performs eventual validation of request `:body`"
   [{:as request :keys [body headers]} schema sub-schema opts]
@@ -144,7 +158,7 @@
             ;; so we convert that map to a JsonNode for schema validation.
             (let [json-body (json/json-content-type? content-type)
                   body (cond
-                         json-body (-> body slurp json/str->json-node)
+                         json-body (read-json-body body body-schema)
                          multipart-body (json/clj->json-node (:multipart-params request))
                          :else body)]
               (when-let [errors (schema/validate schema
