@@ -4,19 +4,16 @@
             [s-exp.legba.json :as json]
             [s-exp.legba.json-pointer :as json-pointer]
             [s-exp.legba.json-schema :as json-schema])
-  (:import (com.fasterxml.jackson.databind JsonNode)
-           (com.networknt.schema
+  (:import (com.networknt.schema
             Schema
             SchemaRegistry
             SchemaRegistry$Builder
             SchemaRegistryConfig
-            InputFormat
             OutputFormat
             SchemaLocation)
            (com.networknt.schema.dialect Dialects)
            (com.networknt.schema.path PathType)
-           (com.networknt.schema.resource SchemaIdResolvers$Builder)
-           (java.io InputStream)))
+           (com.networknt.schema.resource SchemaIdResolvers$Builder)))
 
 (set! *warn-on-reflection* true)
 
@@ -216,23 +213,9 @@
   "Validates a `val` against `schema`"
   [{:as _schema :keys [schema-uri schema-registry]}
    sub-schema val
-   & {:as _opts
-      :keys [validation-result]
-      :or {validation-result json-schema/validation-result}}]
-  (let [ptr (:json-pointer (meta sub-schema))
-        schema (get-schema schema-registry schema-uri ptr)]
-    (validation-result
-     (cond
-       (instance? JsonNode val)
-       (.validate schema ^JsonNode val
-                  OutputFormat/RESULT)
-
-       (instance? InputStream val)
-       (.validate schema
-                  ^String (slurp val)
-                  InputFormat/JSON
-                  OutputFormat/RESULT)
-       :else
-       (.validate schema (or ^String val "")
-                  InputFormat/JSON
-                  OutputFormat/RESULT)))))
+   & {:as opts}]
+  (json-schema/validate (get-schema schema-registry
+                                    schema-uri
+                                    (:json-pointer (meta sub-schema)))
+                        val
+                        opts))
