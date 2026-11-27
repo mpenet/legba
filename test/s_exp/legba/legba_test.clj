@@ -766,3 +766,19 @@
                                   :headers {"content-type" "application/octet-stream"}
                                   :body (input-stream "bytes")})
                         [:status :body])))))
+
+(deftest empty-body-stream-test
+  (let [h (make-handler {})]
+    (is (= "#/http-problem-types/request-missing-body"
+           (get-in (read-body-as-edn
+                    (h {:request-method :post
+                        :headers {"content-type" "application/json"}
+                        :uri "/items"
+                        :body (input-stream "")}))
+                   [:body "type"]))
+        "required body with empty stream is missing")
+    (is (= 204 (:status (h {:request-method :post
+                            :headers {"content-type" "application/json"}
+                            :uri "/notes"
+                            :body (input-stream "")})))
+        "optional body with empty stream is accepted")))

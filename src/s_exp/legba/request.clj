@@ -5,7 +5,7 @@
             [s-exp.legba.mime-type :as mime-type]
             [s-exp.legba.openapi-schema :as schema])
   (:import (com.fasterxml.jackson.core JsonProcessingException)
-           (java.io ByteArrayInputStream)))
+           (java.io ByteArrayInputStream InputStream PushbackInputStream)))
 
 (defn- match->params-schema-fn
   "Returns a fn that will match schema \"parameters\" by `param-type`"
@@ -153,6 +153,16 @@
                        :errors [{:pointer (-> body-schema meta :json-pointer)
                                  :detail (.getOriginalMessage e)}]})))))
 
+(defn- non-empty-body
+  "Returns `body` stream, or nil if it is empty. The stream is peeked and
+  returned as a PushbackInputStream with the peeked byte unread"
+  [^InputStream body]
+  (let [in (PushbackInputStream. body)
+        b (.read in)]
+    (when-not (neg? b)
+      (.unread in b)
+      in)))
+
 (defn validate-body
   "Performs eventual validation of request `:body`"
   [{:as request :keys [body headers]} schema sub-schema opts]
@@ -163,10 +173,20 @@
             content-type (get headers "content-type")
             multipart-body (some-> content-type json/multipart-content-type?)
             form-body (some-> content-type json/form-urlencoded-content-type?)
-            ;; for multipart, body lives in :multipart-params; for others check :body
-            body-present (if multipart-body
-                           (some? (:multipart-params request))
-                           (some? body))]
+            ;; servers pass empty streams for requests without body, so body
+            ;; streams are peeked to tell if there is a body
+            request (cond-> request
+                      (and (not multipart-body)
+                           (not form-body)
+                           (instance? InputStream body))
+                      (assoc :body (non-empty-body body)))
+            body (:body request)
+            ;; for multipart and forms, body lives in :multipart-params and
+            ;; :form-params; for others check :body
+            body-present (cond
+                           multipart-body (some? (:multipart-params request))
+                           form-body (seq (:form-params request))
+                           :else (some? body))]
         (if-not body-present
           (if required
             (throw (ex-info "Missing Required Request Body"
