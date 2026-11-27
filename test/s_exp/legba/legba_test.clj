@@ -574,6 +574,7 @@
      :handler (test-routing-handler {[:post "/text"] record
                                   [:post "/json"] record
                                   [:post "/form"] record
+                                  [:post "/files"] record
                                   [:get "/health"] (fn [request] ((:health-response opts) request))
                                   [:get "/ranged"] (fn [request] ((:ranged-response opts) request))
                                   [:post "/binary"] (fn [_] {:status 200
@@ -845,3 +846,22 @@
         "malformed json string body")
     (is (= "{\"a\":1}" (body-of (call {:status 201 :headers json :body {:a 1}})))
         "collections are encoded")))
+
+(deftest multipart-file-fields-test
+  (let [{:keys [seen handler]} (bodies-handler)
+        file {:filename "a.bin"
+              :content-type "application/octet-stream"
+              :tempfile (java.io.File/createTempFile "legba" ".bin")
+              :size 0}
+        post (fn [params]
+               (let [{:keys [status body]} (read-body-as-edn
+                                            (handler {:request-method :post
+                                                      :uri "/files"
+                                                      :headers {"content-type" "multipart/form-data; boundary=x"}
+                                                      :multipart-params params}))]
+                 [status (get body "type")]))]
+    (is (= [204 nil] (post {"file" file "name" "n"})))
+    (is (= file (get-in @seen [:multipart-params "file"])) "handler receives the file")
+    (is (= [204 nil] (post {"file" (-> file (dissoc :tempfile) (assoc :bytes (byte-array 0))) "attachments" [file file]}))
+        "multiple files and byte-array store files")
+    (is (= [400 "#/http-problem-types/request-invalid-body"] (post {"name" "n"})))))

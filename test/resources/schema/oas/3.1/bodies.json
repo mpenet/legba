@@ -41,6 +41,27 @@
         "responses": {"200": {"description": "ok", "content": {"text/plain": {}}}}
       }
     },
+    "/files": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {"type": "string", "format": "binary"},
+                  "attachments": {"type": "array", "items": {"type": "string", "format": "binary"}},
+                  "name": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {"204": {"description": "ok"}}
+      }
+    },
     "/health": {
       "get": {
         "responses": {"200": {"description": "ok", "content": {"text/plain": {"schema": {"type": "string", "maxLength": 3}}}}}

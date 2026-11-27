@@ -155,6 +155,21 @@
                        :errors [{:pointer (-> body-schema meta :json-pointer)
                                  :detail (.getOriginalMessage e)}]})))))
 
+(defn- multipart-params->json-node
+  "Returns `multipart-params` as a JsonNode for validation. Uploaded files are
+  turned into their filename, as file content cannot be validated"
+  [multipart-params]
+  (let [file->str (fn [v]
+                    (if (and (map? v) (contains? v :filename))
+                      (str (:filename v))
+                      v))]
+    (json/clj->json-node
+     (update-vals multipart-params
+                  (fn [v]
+                    (if (sequential? v)
+                      (mapv file->str v)
+                      (file->str v)))))))
+
 (defn- non-empty-body
   "Returns `body` stream, or nil if it is empty. The stream is peeked and
   returned as a PushbackInputStream with the peeked byte unread"
@@ -211,7 +226,7 @@
                   body-str (when json-body (slurp body))
                   body (cond
                          json-body (read-json-body body-str body-schema)
-                         multipart-body (json/clj->json-node (:multipart-params request))
+                         multipart-body (multipart-params->json-node (:multipart-params request))
                          form-body (json/clj->json-node (:form-params request))
                          :else body)]
               (when-let [errors (when (and body-schema (or json-body multipart-body form-body))
