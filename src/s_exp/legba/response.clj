@@ -22,19 +22,22 @@
                        :response response})))
     (if-let [content (get ct-schema "content")]
       (if-let [body-schema (mime-type/match-schema-mime-type {"content" content} content-type)]
-        (let [;; if we have a json-body we convert it to jsonnode for validation
+        (let [;; if we have a json-body we convert it to jsonnode for validation,
+              ;; other string bodies are validated as json strings, anything else
+              ;; (streams, files) is not validated
               json-body (json/json-content-type? content-type)
-              body (cond-> body
-                     json-body
-                     json/clj->json-node)
+              body (cond
+                     json-body (json/clj->json-node body)
+                     (string? body) (json/clj->json-node body))
               ;; we can convert already, either we output in error, or response
               response (cond-> response
                          (and json-body (:write-response-json-body opts))
                          (assoc :body (json/json-node->str body)))]
-          (when-let [errors (schema/validate schema
-                                             body-schema
-                                             body
-                                             opts)]
+          (when-let [errors (when body
+                              (schema/validate schema
+                                               body-schema
+                                               body
+                                               opts))]
             (throw (ex-info "Invalid Response Body"
                             {:type :s-exp.legba.response/invalid-body
                              :schema body-schema

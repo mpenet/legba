@@ -597,3 +597,17 @@
            (get-in (post "a=x") [:body "type"])))
     (is (= "#/http-problem-types/request-invalid-body"
            (get-in (post "b=1") [:body "type"])))))
+
+(deftest non-json-response-body-test
+  (let [health (fn [body]
+                 ((:handler (bodies-handler
+                             :health-response (fn [_] {:status 200
+                                                       :headers {"Content-Type" "text/plain"}
+                                                       :body body})))
+                  {:request-method :get :uri "/health"}))]
+    (is (= {:status 200 :body "OK"} (select-keys (health "OK") [:status :body]))
+        "string body validated as a string")
+    (is (= "#/http-problem-types/response-invalid-body"
+           (get-in (read-body-as-edn (health "TOO LONG")) [:body "type"])))
+    (is (= "streamed" (slurp (:body (health (input-stream "streamed")))))
+        "non string bodies are passed through untouched")))
