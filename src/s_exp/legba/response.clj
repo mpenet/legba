@@ -66,7 +66,7 @@
                            :errors [{:message (format "Required header '%s' is missing" header-name)}]
                            :response response})))
         (when-let [errors (schema/validate schema (get header-schema "schema")
-                                           (pr-str header-val)
+                                           (json/clj->json-node header-val)
                                            opts)]
           (throw (ex-info (format "Invalid Response Header: %s:%s"
                                   header-name

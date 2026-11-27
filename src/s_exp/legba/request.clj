@@ -46,7 +46,7 @@
         (not missing)
         (when-let [errors (schema/validate schema
                                            (get query-schema "schema")
-                                           (pr-str (or param-val ""))
+                                           (json/clj->json-node (or param-val ""))
                                            opts)]
           (throw (ex-info "Invalid Query Parameters"
                           {:type :s-exp.legba.request/invalid-query-parameters
@@ -72,7 +72,7 @@
         (not missing)
         (when-let [errors (schema/validate schema
                                            (get cookie-schema "schema")
-                                           (pr-str (or param-val ""))
+                                           (json/clj->json-node (or param-val ""))
                                            opts)]
           (throw (ex-info "Invalid Cookie Parameters"
                           {:type :s-exp.legba.request/invalid-cookie-parameters
@@ -88,7 +88,7 @@
             :let [param-val (get-in request [path-params-key schema-key])]]
       (when-let [errors (schema/validate schema
                                          (get param-schema "schema")
-                                         (pr-str param-val)
+                                         (json/clj->json-node param-val)
                                          opts)]
         (throw (ex-info "Invalid Path Parameters"
                         {:type :s-exp.legba.request/invalid-path-parameters
@@ -107,7 +107,7 @@
               :let [param-val (get-in request [path-params-key schema-key])]]
         (when-let [errors (schema/validate schema
                                            (get param-schema "schema")
-                                           (pr-str param-val)
+                                           (json/clj->json-node param-val)
                                            opts)]
           (throw (ex-info "Invalid Path Parameters"
                           {:type :s-exp.legba.request/invalid-path-parameters

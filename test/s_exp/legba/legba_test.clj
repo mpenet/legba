@@ -541,3 +541,14 @@
                                    :body (input-stream "{\"name\":\"a\",\"value\":1}")}))]
     (is (= 400 status))
     (is (= "#/http-problem-types/request-invalid-content-type" (get body "type")))))
+
+(deftest query-param-values-test
+  (let [h (l/routing-handler {[:get "/search"] (fn [_] {:status 200})}
+                             "classpath://schema/oas/3.1/params.json")
+        status (fn [qs] (:status (h {:request-method :get :uri "/search" :query-string qs})))]
+    (is (= 200 (status "tags=a&tags=b")) "repeated param as array")
+    (is (= 200 (status "tags=a")) "single value for array param")
+    (is (= 200 (status "limit=5")))
+    (is (= 400 (status "limit=abc")))
+    (is (= 200 (status "q=a%22b%5Cc")) "quote and backslash")
+    (is (= 200 (status "q=%01")) "control character")))
