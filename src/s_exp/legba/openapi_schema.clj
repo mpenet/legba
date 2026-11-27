@@ -15,7 +15,9 @@
             SchemaLocation)
            (com.networknt.schema.dialect Dialects)
            (com.networknt.schema.path PathType)
-           (com.networknt.schema.resource SchemaIdResolvers$Builder)))
+           (com.networknt.schema.resource SchemaIdResolvers$Builder)
+           (java.util.concurrent ConcurrentHashMap)
+           (java.util.function Function)))
 
 (set! *warn-on-reflection* true)
 
@@ -188,11 +190,14 @@
                        (json/json-node->clj {:key-fn identity})
                        (json-pointer/annotate-tree))
    :schema-uri schema-uri
-   :schema-registry schema-registry})
+   :schema-registry schema-registry
+   ;; json-pointer -> Schema, resolving schemas being costly
+   :schemas (ConcurrentHashMap.)})
 
 (defn read-schema
   "Loads JSON or YAML schema from `schema-uri` and returns
-  map (of :openapi-schema, :schema-uri, :schema-registry) that contains all the
+  map (of :openapi-schema, :schema-uri, :schema-registry and :schemas, a cache
+  of resolved schemas) that contains all the
   necessary information to perform `validate!` calls later (minus a JSON
   pointer)."
   [^String schema-uri & {:as _opts :keys [validate-schema]
@@ -217,13 +222,22 @@
                    s)]
     (load-schema (schema-registry {schema-uri json-str}) schema-uri validate-schema)))
 
+(defn- cached-schema
+  "Returns json-schema of `schema` at `json-pointer`, from `schema` cache of
+  resolved schemas when present"
+  ^Schema
+  [{:as _schema :keys [schema-uri schema-registry schemas]} json-pointer]
+  (if (and schemas json-pointer)
+    (.computeIfAbsent ^ConcurrentHashMap schemas
+                      json-pointer
+                      (reify Function
+                        (apply [_ json-pointer]
+                          (get-schema schema-registry schema-uri json-pointer))))
+    (get-schema schema-registry schema-uri json-pointer)))
+
 (defn validate
   "Validates a `val` against `schema`"
-  [{:as _schema :keys [schema-uri schema-registry]}
-   sub-schema val
-   & {:as opts}]
-  (json-schema/validate (get-schema schema-registry
-                                    schema-uri
-                                    (:json-pointer (meta sub-schema)))
+  [schema sub-schema val & {:as opts}]
+  (json-schema/validate (cached-schema schema (:json-pointer (meta sub-schema)))
                         val
                         opts))
