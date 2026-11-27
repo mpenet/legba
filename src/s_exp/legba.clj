@@ -5,6 +5,7 @@
             [exoscale.ex :as ex]
             [ring.middleware.cookies :as ring-cookies]
             [ring.middleware.params :as ring-params]
+            [ring.util.codec :as codec]
             [s-exp.legba.middleware :as m]
             [s-exp.legba.openapi-schema :as schema]
             [s-exp.legba.request :as request]
@@ -149,7 +150,7 @@
       (if-let [[handler path-params] (router/match router request)]
         (cond-> request
           path-params
-          (assoc path-params-key path-params)
+          (assoc path-params-key (update-vals path-params codec/percent-decode))
           :then handler)
         not-found-response))))
 

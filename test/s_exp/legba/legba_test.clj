@@ -915,3 +915,12 @@
     (is (= 400 (status "piped=1|x")))
     (is (= 200 (status nil {"x-ids" "1,2"})) "simple style header array")
     (is (= 400 (status nil {"x-ids" "1,x"})))))
+
+(deftest path-params-decoding-test
+  (let [seen (atom nil)
+        h (test-routing-handler {[:get "/decoded/{id}"] (fn [request] (reset! seen request) {:status 200})}
+                                "classpath://schema/oas/3.1/params.json")]
+    (is (= 200 (:status (h {:request-method :get :uri "/decoded/a%20b"}))))
+    (is (= "a b" (get-in @seen [:path-params :id])))
+    (is (= 200 (:status (h {:request-method :get :uri "/decoded/a+b"}))))
+    (is (= "a+b" (get-in @seen [:path-params :id])) "+ is not a space in paths")))
