@@ -55,3 +55,9 @@
                  :location "$.vegetables[0]"
                  :path "$.properties.vegetables.items['$ref'].required",
                  :pointer "#/$defs/veggie/required"}]))))))
+
+(deftest validate-clj-data-test
+  (let [schema (js/read-schema schema-path)]
+    (is (nil? (js/validate schema {:fruits ["apple"] :vegetables []})))
+    (is (= "required property 'veggieName' not found"
+           (:detail (first (js/validate schema {:fruits [] :vegetables [{:veggieLike true}]})))))))

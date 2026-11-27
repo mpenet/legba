@@ -1,6 +1,7 @@
 (ns s-exp.legba.json-schema
   "JSON Schema validation utilities.
    Provides helpers to load, cache, and validate JSON Schemas"
+  (:require [s-exp.legba.json :as json])
   (:import (com.fasterxml.jackson.databind JsonNode)
            (com.networknt.schema Result SpecificationVersion)
            (com.networknt.schema Schema
@@ -159,7 +160,8 @@
 
   Arguments:
     - `schema`: The schema object returned from `read-schema`
-    - `val`: The input to validate. Can be a JsonNode or a JSON string.
+    - `val`: The input to validate. Can be a JsonNode, a JSON string, an
+  InputStream of JSON or clojure collections.
     - `:validation-result` (optional): Override for the function used to extract
   validation errors (defaults to this namespace's `validation-result`).
 
@@ -179,6 +181,10 @@
      (.validate schema ^JsonNode val
                 OutputFormat/RESULT)
 
+     (coll? val)
+     (.validate schema ^JsonNode (json/clj->json-node val)
+                OutputFormat/RESULT)
+
      (instance? InputStream val)
      (.validate schema
                 ^String (slurp val)
@@ -194,7 +200,7 @@
 
   Arguments:
     - `schema` (Schema): A schema instance created by `read-schema`.
-    - `val`: The data to validate (can be a Jackson JsonNode or a JSON string).
+    - `val`: The data to validate (see `validate`).
     - Optional keyword arguments:
         - `:validation-result`: Custom function to extract validation errors
           (defaults to this namespace's `validation-result`).
