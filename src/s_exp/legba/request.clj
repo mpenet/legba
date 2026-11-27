@@ -109,7 +109,8 @@
         delimiter (case style
                     "spaceDelimited" #" "
                     "pipeDelimited" #"\|"
-                    #",")
+                    ;; header lists allow whitespace around commas
+                    (if (= "header" (get param "in")) #"\s*,\s*" #","))
         vs (if (sequential? v) v [v])]
     (if (or (= "simple" style) (not explode))
       (into [] (mapcat #(str/split % delimiter)) vs)

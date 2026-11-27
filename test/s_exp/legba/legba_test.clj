@@ -1074,3 +1074,43 @@
     (reset! response {:status 200 :body item})
     (is (= 500 (:status (h {:request-method :get :uri "/items"})))
         "an object is not an array")))
+
+(deftest single-values-and-header-lists-test
+  (let [spec (jsonista/write-value-as-string
+              {"openapi" "3.1.0"
+               "info" {"title" "t" "version" "1"}
+               "paths" {"/form" {"post" {"requestBody" {"content" {"application/x-www-form-urlencoded"
+                                                                    {"schema" {"type" "object"
+                                                                               "properties" {"tags" {"type" "array" "items" {"type" "string"}}}}}
+                                                                    "multipart/form-data"
+                                                                    {"schema" {"type" "object"
+                                                                               "properties" {"files" {"type" "array"
+                                                                                                      "items" {"type" "string" "format" "binary"}}}}}}}
+                                         "responses" {"204" {"description" "ok"}}}}
+                        "/headers" {"get" {"parameters" [{"name" "X-Ids" "in" "header"
+                                                          "schema" {"type" "array" "items" {"type" "integer"}}}]
+                                           "responses" {"200" {"description" "ok"
+                                                               "headers" {"X-Codes" {"schema" {"type" "array"
+                                                                                               "items" {"type" "integer"}}}}}}}}}})
+        response (atom {:status 200})
+        h (l/routing-handler {[:post "/form"] (fn [_] {:status 204})
+                              [:get "/headers"] (fn [_] @response)}
+                             spec
+                             {:schema-src-type :string :validate-response response/validate})
+        headers-status (fn [request-headers]
+                         (:status (h {:request-method :get :uri "/headers" :headers request-headers})))]
+    (is (= 204 (:status (h {:request-method :post
+                            :uri "/form"
+                            :headers {"content-type" "application/x-www-form-urlencoded"}
+                            :body (input-stream "tags=a")})))
+        "single form value for an array property")
+    (is (= 204 (:status (h {:request-method :post
+                            :uri "/form"
+                            :headers {"content-type" "multipart/form-data; boundary=x"}
+                            :multipart-params {"files" {:filename "a.bin"}}})))
+        "single file for an array property")
+    (is (= 200 (headers-status {"x-ids" "1, 2"})) "header lists with whitespace")
+    (reset! response {:status 200 :headers {"X-Codes" "1, 2"}})
+    (is (= 200 (headers-status {})) "response header lists with whitespace")
+    (reset! response {:status 200 :headers {"X-Codes" 42}})
+    (is (= 200 (headers-status {})) "non string response header value")))

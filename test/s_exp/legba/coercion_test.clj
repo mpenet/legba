@@ -32,6 +32,8 @@
 
 (deftest coerce-collections-test
   (is (= [1 2] (coerce {"type" "array" "items" {"$ref" "#/components/schemas/Int"}} ["1" "2"])))
+  (is (= [5] (coerce {"type" "array" "items" {"type" "integer"}} "5")) "single values are one element arrays")
+  (is (= "5" (coerce {"type" ["string" "array"]} "5")) "strings are kept when allowed")
   (is (= {"a" 1 "b" "x" "c" true}
          (coerce {"type" "object"
                   "properties" {"a" {"type" "integer"} "b" {"type" "string"}}

@@ -52,6 +52,8 @@
   [openapi-schema value-schema]
   (let [value-schema (resolve-schema openapi-schema value-schema)
         types (schema-types openapi-schema value-schema)
+        ;; single values of form fields or headers are one element arrays
+        array (and (contains? types "array") (not (contains? types "string")))
         ;; delayed, schemas can be recursive
         items (delay (coercer openapi-schema (get value-schema "items")))
         properties (delay (update-vals (get value-schema "properties" {})
@@ -60,6 +62,9 @@
                                               (get value-schema "additionalProperties")))]
     (fn [v]
       (cond
+        (and array (some? v) (not (sequential? v)))
+        (mapv @items [v])
+
         (string? v)
         (coerce-string types v)
 

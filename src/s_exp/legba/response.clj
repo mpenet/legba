@@ -113,8 +113,9 @@
     (coercion/coerce openapi-schema
                      header-schema
                      (cond-> v
-                       (contains? (coercion/schema-types openapi-schema header-schema) "array")
-                       (str/split #",")))))
+                       (and (string? v)
+                            (contains? (coercion/schema-types openapi-schema header-schema) "array"))
+                       (str/split #"\s*,\s*")))))
 
 (defn validate-response-headers
   "Performs validation of response headers"
