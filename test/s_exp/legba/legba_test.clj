@@ -924,3 +924,9 @@
     (is (= "a b" (get-in @seen [:path-params :id])))
     (is (= 200 (:status (h {:request-method :get :uri "/decoded/a+b"}))))
     (is (= "a+b" (get-in @seen [:path-params :id])) "+ is not a space in paths")))
+
+(deftest param-names-test
+  (let [h (test-routing-handler {} "classpath://schema/oas/3.1/params.json")
+        status (fn [qs] (:status (h {:request-method :get :uri "/names" :query-string qs})))]
+    (is (= 200 (status "page%2Fsize=10")))
+    (is (= 400 (status "page%2Fsize=x")) "names containing / are looked up as is")))

@@ -19,7 +19,7 @@
      (into {}
            (keep (fn [param]
                    (when (= param-type (get param "in"))
-                     [(keyword (get param "name")) param])))
+                     [(get param "name") param])))
            (get sub-schema "parameters")))))
 
 (def query-params-schema
@@ -124,7 +124,7 @@
   (when-let [params (query-params-schema sub-schema)]
     (validate-params request schema params
                      (fn [request param-name]
-                       (get-in request [query-string-params-key (name param-name)]
+                       (get-in request [query-string-params-key param-name]
                                :s-exp.legba.request/missing))
                      "query"
                      opts))
@@ -136,7 +136,7 @@
   (when-let [params (cookie-params-schema sub-schema)]
     (validate-params request schema params
                      (fn [request param-name]
-                       (if-let [cookie (get-in request [:cookies (name param-name)])]
+                       (if-let [cookie (get-in request [:cookies param-name])]
                          (:value cookie)
                          :s-exp.legba.request/missing))
                      "cookie"
@@ -153,12 +153,12 @@
   (when-let [params (some->> (header-params-schema sub-schema)
                              (remove (fn [[param-name _]]
                                        (contains? ignored-header-params
-                                                  (str/lower-case (name param-name)))))
+                                                  (str/lower-case param-name))))
                              (into {})
                              not-empty)]
     (validate-params request schema params
                      (fn [request param-name]
-                       (get-in request [:headers (str/lower-case (name param-name))]
+                       (get-in request [:headers (str/lower-case param-name)]
                                :s-exp.legba.request/missing))
                      "header"
                      opts))
@@ -170,7 +170,7 @@
   (when-let [params (path-params-schema sub-schema)]
     (validate-params request schema params
                      (fn [request param-name]
-                       (get-in request [path-params-key param-name]
+                       (get-in request [path-params-key (keyword param-name)]
                                :s-exp.legba.request/missing))
                      "path"
                      opts))

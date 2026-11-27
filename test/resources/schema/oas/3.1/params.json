@@ -256,6 +256,32 @@
           }
         }
       }
+    },
+    "/names": {
+      "get": {
+        "parameters": [
+          {
+            "name": "page/size",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
     }
   },
   "components": {
