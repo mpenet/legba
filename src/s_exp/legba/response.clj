@@ -124,7 +124,7 @@
   [{:as response :keys [body headers]}]
   (cond-> response
     (and (coll? body) (json/json-content-type? (content-type headers)))
-    (assoc :body (json/json-node->str (json/clj->json-node body)))))
+    (assoc :body (json/clj->json-str body))))
 
 (defn validate
   "Performs validation of RING response map"

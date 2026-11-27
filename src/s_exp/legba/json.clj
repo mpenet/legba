@@ -153,6 +153,11 @@
   [^JsonNode json-node]
   (.writeValueAsString ^ObjectMapper json-mapper-default json-node))
 
+(defn clj->json-str
+  "Takes a clj value and returns its JSON String representation"
+  [x]
+  (.writeValueAsString ^ObjectMapper json-mapper-default x))
+
 (defn clj->json-node
   "Takes a clj value and converts it to a Jackson JsonNode"
   [x]
